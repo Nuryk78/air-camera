@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>1 разрез vs 10 000</title>
-<meta name="claude:search" content="3D-игра, в которой игрок сам режет висящий фрукт теневой катаной, а куски с физикой падают на доску: проводишь мышкой или пальцем через фрукт, и он разрезается по линии взмаха. Уровни от 1 до 10 000 разрезов, на поздних уровнях за взмах летит рой светящихся мечей, а фрукт рассыпается в пыль. Можно выбрать арбуз, лимон, апельсин, яблоко или киви, а также меч (катана, меч, сабля, тесак, коса) и цвет разреза. Похоже на ASMR-ролики про нарезку и на Fruit Ninja.">
+<meta name="claude:search" content="3D-игра, в которой игрок сам режет висящий фрукт теневой катаной, а куски с физикой падают на доску: проводишь мышкой или пальцем через фрукт, и он разрезается по линии взмаха. Уровни от 1 до 10 000 разрезов, на поздних уровнях за взмах летит рой светящихся мечей, а фрукт рассыпается в пыль. Можно выбрать арбуз, лимон, апельсин, яблоко или киви, а также меч (катана, меч, сабля, тесак, коса) и цвет разреза. Есть авторезка, чтобы просто смотреть. Похоже на ASMR-ролики про нарезку и на Fruit Ninja.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Камера и руки">
 <meta property="og:title" content="1 разрез vs 10 000 разрезов">
@@ -67,6 +67,8 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 @media (max-height:500px){#dots,#mult{display:none}#lvl{font-size:26px}#count{margin-top:2px}#hint{font-size:13px;bottom:8px}}
 .stat{margin:10px 0 14px;color:var(--mut);font-weight:700;font-variant-numeric:tabular-nums}.stat b{color:#fff}.stat .rec{color:var(--acc)}
 #snd{position:fixed;top:12px;right:12px;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid #ffffff22;background:#ffffff0d;color:var(--mut);font:700 13px Manrope,sans-serif;cursor:pointer;z-index:5}
+#auto{position:fixed;top:12px;left:12px;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid #ffffff22;background:#ffffff0d;color:var(--mut);font:700 13px Manrope,sans-serif;cursor:pointer;z-index:5}
+#auto[aria-pressed=true]{color:#fff;border-color:var(--vio);background:color-mix(in srgb,var(--vio) 30%,transparent);box-shadow:0 0 0 1px var(--vio)}
 #load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mut);font-size:15px}
 </style>
 </head>
@@ -80,8 +82,9 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
   <div id="dots"></div>
   <div id="mult"></div>
 </div>
-<div id="hint" style="opacity:0">Проведи мышкой или пальцем через фрукт — это взмах катаны.<span class="kb"> Пробел — случайный взмах.</span></div>
+<div id="hint" style="opacity:0">Проведи мышкой или пальцем через фрукт — это взмах катаны.<span class="kb"> Пробел — случайный взмах, A — авторезка.</span></div>
 <button id="snd" type="button">Звук: вкл</button>
+<button id="auto" type="button" aria-pressed="false" title="Авторезка: катана режет сама (клавиша A)">▶ Авто</button>
 
 <div id="menu" class="ov">
   <div class="card">
@@ -149,7 +152,7 @@ function SWORDS_OK(k){return ['katana','sword','sabre','cleaver','scythe'].inclu
 
 /* ---------- renderer & scene ---------- */
 const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+const LITE=matchMedia('(pointer:coarse)').matches;renderer.setPixelRatio(Math.min(devicePixelRatio,LITE?1.25:1.5));
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('#stage').prepend(renderer.domElement);
@@ -160,7 +163,7 @@ const cam=new THREE.PerspectiveCamera(40,1,.1,100);const camBase=new V3();let sh
 
 scene.add(new THREE.HemisphereLight('#b9b0ff','#1a1420',.6));
 const key=new THREE.DirectionalLight('#fff4ea',2.0);key.position.set(3,9,5);key.target.position.set(0,1,0);scene.add(key,key.target);
-key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-4.5,right:4.5,top:4.5,bottom:-4.5,near:1,far:25});key.shadow.bias=-.0004;key.shadow.normalBias=.02;
+key.castShadow=true;key.shadow.mapSize.set(LITE?1024:2048,LITE?1024:2048);Object.assign(key.shadow.camera,{left:-4.5,right:4.5,top:4.5,bottom:-4.5,near:1,far:25});key.shadow.bias=-.0004;key.shadow.normalBias=.02;
 const rim=new THREE.PointLight('#8a4dff',40,0,2);rim.position.set(-2.5,4.5,-3);scene.add(rim);
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshStandardMaterial({color:'#37334a',roughness:.95}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
 function woodTex(){const c=document.createElement('canvas');c.width=1024;c.height=512;const g=c.getContext('2d');g.fillStyle='#c99c66';g.fillRect(0,0,1024,512);
@@ -310,10 +313,8 @@ function updDust(dt,shrink){if(!dust.count)return;const fall=T-dustT>1.4;const d
 
 /* ---------- physics ---------- */
 const world=new CANNON.World({gravity:new CANNON.Vec3(0,-12,0)});world.broadphase=new CANNON.SAPBroadphase(world);world.allowSleep=true;
-world.defaultContactMaterial.friction=.55;world.defaultContactMaterial.restitution=.15;world.solver.iterations=6;
-{const g=new CANNON.Body({mass:0,shape:new CANNON.Plane()});g.quaternion.setFromEuler(-Math.PI/2,0,0);world.addBody(g);
- const b=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(2.2,.1,1.3))});b.position.set(0,.1,0);world.addBody(b);
- for(const [x,z,hx,hz] of [[2.55,0,.1,2.4],[-2.55,0,.1,2.4],[0,1.9,2.6,.1],[0,-1.9,2.6,.1]]){const w=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(hx,3,hz))});w.position.set(x,3,z);world.addBody(w)}}
+world.defaultContactMaterial.friction=.55;world.defaultContactMaterial.restitution=.15;world.solver.iterations=5;
+for(const [x,y,z,ex,ey] of [[0,BTOP,0,-Math.PI/2,0],[-BX,0,0,0,Math.PI/2],[BX,0,0,0,-Math.PI/2],[0,0,-BZ,0,0],[0,0,BZ,0,Math.PI]]){const w=new CANNON.Body({mass:0,shape:new CANNON.Plane()});w.position.set(x,y,z);w.quaternion.setFromEuler(ex,ey,0);world.addBody(w)}
 const DIRS=[];for(const x of [-1,0,1])for(const y of [-1,0,1])for(const z of [-1,0,1])if(Math.abs(x)+Math.abs(y)+Math.abs(z)!==2)if(x||y||z)DIRS.push(new V3(x,y,z).normalize());
 const hullOff=new CANNON.Vec3();
 function hullShape(pc){const P=pc.pts,pick=new Set();
@@ -323,13 +324,13 @@ function hullShape(pc){const P=pc.pts,pick=new Set();
     for(const f of h.faces){const idx=[];let e=f.edge;do{const vn=e.head();if(!vm.has(vn)){vm.set(vn,verts.length);verts.push(new CANNON.Vec3(vn.point.x,vn.point.y,vn.point.z))}idx.push(vm.get(vn));e=e.next}while(e!==f.edge);faces.push(idx)}
     if(faces.length<4)return null;{let cx=0,cy=0,cz=0;for(const v of verts){cx+=v.x;cy+=v.y;cz+=v.z}cx/=verts.length;cy/=verts.length;cz/=verts.length;for(const f of faces){const a=verts[f[0]],b=verts[f[1]],c=verts[f[2]];const ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=c.x-a.x,vy=c.y-a.y,vz=c.z-a.z;const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;if(nx*(a.x-cx)+ny*(a.y-cy)+nz*(a.z-cz)<0)f.reverse()}for(const v of verts){v.x-=cx;v.y-=cy;v.z-=cz}hullOff.set(cx,cy,cz)}const cp=new CANNON.ConvexPolyhedron({vertices:verts,faces});return cp.faceNormals.some(v=>!isFinite(v.x+v.y+v.z))?null:cp}catch(e){return null}}
 function addBody(pc){let bk=null,sh=null;
-  if(pc.br>.25&&nConvex<40){sh=hullShape(pc);if(sh)bk='big'}
-  if(!sh&&pc.br>.11&&nMid<160){sh=hullShape(pc);if(sh)bk='mid'}
-  const off=sh?hullOff.clone():new CANNON.Vec3();if(!sh)sh=new CANNON.Sphere(Math.max(.015,pc.br*.55));
+  if(pc.br>.25&&nConvex<20){sh=hullShape(pc);if(sh)bk='big'}
+  if(!sh&&pc.br>.13&&nMid<60){sh=hullShape(pc);if(sh)bk='mid'}
+  if(!sh){pc.man=true;pc.fall=true;return}const off=hullOff.clone();
   if(bk==='big')nConvex++;else if(bk==='mid')nMid++;pc.bk=bk;const big=bk==='big';
-  const b=new CANNON.Body({mass:Math.max(.02,pc.br**3*4),linearDamping:.04,angularDamping:bk?.1:.8,collisionFilterGroup:big?2:bk?4:8,collisionFilterMask:big?3:1});
+  const b=new CANNON.Body({mass:Math.max(.02,pc.br**3*4),linearDamping:.04,angularDamping:.1,collisionFilterGroup:big?2:bk?4:8,collisionFilterMask:big?3:1});
   b.addShape(sh,off);b.position.set(pc.p.x,pc.p.y,pc.p.z);b.quaternion.set(pc.q.x,pc.q.y,pc.q.z,pc.q.w);b.velocity.set(pc.v.x,pc.v.y,pc.v.z);b.angularVelocity.set(pc.w.x,pc.w.y,pc.w.z);
-  b.sleepSpeedLimit=.12;b.sleepTimeLimit=.6;
+  b.sleepSpeedLimit=.2;b.sleepTimeLimit=.4;
   if(big)b.addEventListener('collide',e=>{const v=Math.abs(e.contact.getImpactVelocityAlongNormal());if(v>2.2&&T-lastThud>.07){lastThud=T;sThud(Math.min(1,.15+pc.br*.8))}});
   world.addBody(b);pc.body=b}
 
@@ -365,7 +366,7 @@ function sWhoosh(){if(!ac||muted)return;const n=ac.currentTime;const b=nz('bandp
 let lastThud=0;
 
 /* ---------- game state ---------- */
-let burnStarted=false,splitLeft=40,burning=false,burnT=0,dustBurnT=1e9,nConvex=0,nMid=0,T=0,li=0,count=0,state='menu',enterT=0,doneT=0,sched=[];
+let autoOn=false,autoNext=0,autoAdvT=0,burnStarted=false,splitLeft=40,burning=false,burnT=0,dustBurnT=1e9,nConvex=0,nMid=0,T=0,li=0,count=0,state='menu',enterT=0,doneT=0,sched=[];
 const fmt=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 const word=n=>fmt(n)+(n===1?' разрез':' разрезов');
 $('#dots').innerHTML=LV.map(()=>'<i></i>').join('');
@@ -389,6 +390,7 @@ function doCut(c){if(state!=='play'||count>=LV[li])return;count++;
   if(pieces.length<BUD[li]&&splitLeft>0){let n=pieces.length;const out=[],born=[];
     for(const pc of pieces){const ok=only?only.has(pc):pc.p.distanceToSquared(p0)<1.1;const r=ok&&n<BUD[li]&&splitLeft>0?split(pc,c.n,p0,T):null;
       if(r){splitLeft--;kill(pc);out.push(r[0],r[1]);born.push(r[0],r[1]);n++}else out.push(pc)}
+    if(c.own&&!born.length&&pieces.length===1&&splitLeft>0){const pc=pieces[0],pp=p0.clone().addScaledVector(c.n,-c.n.dot(p0.clone().sub(pc.p))*.85),rr=split(pc,c.n,pp,T);if(rr){kill(pc);out.length=0;out.push(rr[0],rr[1]);born.push(rr[0],rr[1])}}
     pieces=out;for(const pc of born){pc.v.y+=c.own?.9:.3;addBody(pc)}}
   else U.uFlash.value=Math.min(.8,U.uFlash.value+.1);
   if(c.own){shake=.06;sSlash(1,true)}else sSlash(.45,false);
@@ -425,6 +427,7 @@ st.addEventListener('pointerup',up);st.addEventListener('pointercancel',()=>down
 function hideHint(){$('#hint').style.opacity=0}
 addEventListener('click',e=>{if(e.target.closest('button'))e.target.closest('button').blur()},true);
 addEventListener('keydown',e=>{if(e.target.closest?.('button'))return;if(e.code==='Space'){e.preventDefault();if(e.repeat)return;audio();if(state==='play'){autoSlash();hideHint()}}
+  if(e.code==='KeyA'&&!e.repeat){audio();setAuto(!autoOn)}
   if(e.code==='Enter'){e.preventDefault();if(state==='menu')$('#play').click();else if(!$('#win').classList.contains('hide'))$('#next').click();else if(!$('#final').classList.contains('hide'))$('#again').click()}});
 function drawTrail(){const dpr=Math.min(devicePixelRatio,2),TW=Math.round(innerWidth*dpr),TH=Math.round(innerHeight*dpr);if(trailC.width!==TW||trailC.height!==TH){trailC.width=TW;trailC.height=TH}
   tg.setTransform(dpr,0,0,dpr,0,0);tg.clearRect(0,0,innerWidth,innerHeight);const now=performance.now();trail=trail.filter(p=>now-p.t<170);
@@ -450,6 +453,13 @@ if(matchMedia('(pointer:coarse)').matches)$('#hint').textContent='Проведи
 $('#play').onclick=()=>{audio();$('#menu').classList.add('hide');$('#hint').style.opacity=1;startLevel(0)};
 $('#next').onclick=()=>{audio();startLevel(li+1)};
 $('#again').onclick=()=>{audio();startLevel(0)};
+function setAuto(on){autoOn=on;$('#auto').setAttribute('aria-pressed',on);$('#auto').textContent=on?'❚❚ Авто':'▶ Авто';autoNext=T+.3;
+  if(on&&state==='menu')$('#play').click()}
+$('#auto').onclick=()=>{audio();setAuto(!autoOn)};
+function autoTick(){if(!autoOn)return;
+  if(state==='play'&&T>=autoNext){autoSlash();hideHint();autoNext=T+(li<2?.6:.33)}
+  else if(state==='done'&&T>=autoAdvT){if(li<LV.length-1)startLevel(li+1);else{const ks=Object.keys(FRUITS),k=ks[(ks.indexOf(fruitKey)+1)%ks.length];applyFruit(k);
+    for(const x of document.querySelectorAll('.fruits[data-role=pick] button,.fruits[data-role=again] button'))x.setAttribute('aria-pressed',x.dataset.k===k);startLevel(0)}}}
 $('#snd').onclick=()=>{muted=!muted;$('#snd').textContent=muted?'Звук: выкл':'Звук: вкл'};
 const save=k=>{try{localStorage.setItem('kc-fruit',k)}catch(e){}};
 try{const k=localStorage.getItem('kc-fruit');if(k&&FRUITS[k])fruitKey=k}catch(e){}
@@ -469,21 +479,21 @@ function updPieces(dt){
     if(pc.body){const b=pc.body;pc.p.set(b.position.x,b.position.y,b.position.z);pc.q.set(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w);sync(pc);continue}
     if(pc.fall)pc.v.y-=12*dt;else{const f=Math.exp(-3.5*dt);pc.v.multiplyScalar(f);pc.w.multiplyScalar(Math.exp(-1.5*dt))}
     pc.p.addScaledVector(pc.v,dt);const wl=pc.w.length();if(wl>1e-4){_q.setFromAxisAngle(_w.copy(pc.w).divideScalar(wl),wl*dt);pc.q.premultiply(_q)}
-    if(pc.fall){_m.makeRotationFromQuaternion(pc.q);const e=_m.elements,P=pc.pts;let mn=1e9;for(let i=0;i<P.length;i+=3){const y=e[1]*P[i]+e[5]*P[i+1]+e[9]*P[i+2];if(y<mn)mn=y}
-      const fl=(Math.abs(pc.p.x)<BX&&Math.abs(pc.p.z)<BZ)?BTOP:0;
-      if(pc.p.y+mn<fl){pc.p.y=fl-mn;if(pc.v.y<-2.5&&T-lastThud>.09){lastThud=T;sThud(Math.min(1,.25+pc.br))}pc.v.y*=-.22;pc.v.x*=.75;pc.v.z*=.75;pc.w.multiplyScalar(.6)}}
+    if(pc.fall){const rr=pc.br*.5,lx=BX-rr,lz=BZ-rr;
+      if(pc.p.y-rr<BTOP){pc.p.y=BTOP+rr;if(pc.v.y<-2.5&&T-lastThud>.09&&pc.br>.2){lastThud=T;sThud(Math.min(1,.25+pc.br))}pc.v.y*=-.22;pc.v.x*=.8;pc.v.z*=.8;pc.w.multiplyScalar(.7)}
+      if(Math.abs(pc.p.x)>lx){pc.p.x=Math.sign(pc.p.x)*lx;pc.v.x*=-.3}if(Math.abs(pc.p.z)>lz){pc.p.z=Math.sign(pc.p.z)*lz;pc.v.z*=-.3}}
     sync(pc)}
   dying=dying.filter(pc=>{const k=1-(T-pc.die)/.45;if(k<=0){kill(pc);return false}pc.mesh.scale.setScalar(k);return true})}
-function tick(){const dt=Math.min(clock.getDelta(),.05);T+=dt;splitLeft=li>=3?8:16;if(world.bodies.length>6)world.step(1/60,dt,2);if(burning){const b=(T-burnT)/1.7;if(b>=1){for(const pc of pieces)kill(pc);pieces=[];burning=false}else if(pieces.length&&b<.85){const n=Math.ceil(Math.min(26,4+pieces.length*.6)*dt*60*(1-b*.7));for(let j=0;j<n;j++){const pc=pieces[Math.random()*pieces.length|0],r=pc.br*.55;flame(pc.p.x+(Math.random()-.5)*2*r,pc.p.y+(Math.random()-.3)*r,pc.p.z+(Math.random()-.5)*2*r,Math.min(.9,.22+pc.br*.45))}}}updFlames(dt);U.uTime.value=T;U.uFlash.value*=Math.exp(-dt*5);
+function tick(){const dt=Math.min(clock.getDelta(),.05);T+=dt;splitLeft=li>=3?8:16;if(world.bodies.length>5)world.step(1/60,dt,2);if(burning){const b=(T-burnT)/1.7;if(b>=1){for(const pc of pieces)kill(pc);pieces=[];burning=false}else if(pieces.length&&b<.85){const n=Math.ceil(Math.min(26,4+pieces.length*.6)*dt*60*(1-b*.7));for(let j=0;j<n;j++){const pc=pieces[Math.random()*pieces.length|0],r=pc.br*.55;flame(pc.p.x+(Math.random()-.5)*2*r,pc.p.y+(Math.random()-.3)*r,pc.p.z+(Math.random()-.5)*2*r,Math.min(.9,.22+pc.br*.45))}}}updFlames(dt);U.uTime.value=T;U.uFlash.value*=Math.exp(-dt*5);
   if(sched.length){const now=sched.filter(c=>c.t<=T);if(now.length){sched=sched.filter(c=>c.t>T);for(const c of now)doCut(c)}}
-  updPieces(dt);
+  autoTick();updPieces(dt);
   updDust(dt,dustOn?1:Math.max(0,1-(T-dustT)/.45));if(!dustOn&&dust.count&&T-dustT>.45)dust.count=0;if(dustOn&&T-dustBurnT>1.75){dust.count=0;dustOn=false;dust.material.color.setScalar(1);dust.material.emissive.setScalar(0)}
   for(const k of KAT){const u=(T-k.t0)/k.dur;if(u<0||u>1){k.g.visible=false;continue}k.g.visible=true;k.g.position.copy(k.p0).addScaledVector(k.d,-4+8*easeIO(u))}
   for(const s of STR){const a=(T-s.t0)/.35;if(a<0||a>1){s.m.visible=false;continue}s.m.visible=true;s.m.position.copy(s.p0);
     const vd=cam.position.clone().sub(s.p0).normalize(),yy=new V3().crossVectors(vd,s.d).normalize(),zz=new V3().crossVectors(s.d,yy);
     s.m.quaternion.setFromRotationMatrix(_m.makeBasis(s.d,yy,zz));s.m.scale.set(3.2+2*a,.22*(1-a)+.05,1);s.m.material.opacity=Math.pow(1-a,2)*(li>=3?.35:1)}
   if(state==='play'){lvlTime+=dt;runTime+=dt}
-  if(state==='fall'){const last=li===LV.length-1;if(!last&&!burnStarted&&T-doneT>1.6){burnStarted=true;startBurn()}if(last&&dustBurnT>1e8&&T-doneT>2.9){dustBurnT=T;sBurn()}const wait=last?4.9:3.5;if(T-doneT>wait){state='done';
+  if(state==='fall'){const last=li===LV.length-1;if(!last&&!burnStarted&&T-doneT>1.6){burnStarted=true;startBurn()}if(last&&dustBurnT>1e8&&T-doneT>2.9){dustBurnT=T;sBurn()}const wait=last?4.9:3.5;if(T-doneT>wait){state='done';autoAdvT=T+(li===LV.length-1?3.5:1.3);
     if(li===LV.length-1){let best=0;try{best=+localStorage.getItem('kc-best')||0}catch(e){}const rec=!best||runTime<best;if(rec){best=runTime;try{localStorage.setItem('kc-best',runTime)}catch(e){}}$('#finS').innerHTML=`Время <b>${sec(runTime)}</b> · взмахов <b>${runSw}</b><br>`+(rec?'<span class="rec">Новый рекорд!</span>':`Рекорд: <b>${sec(best)}</b>`);$('#final').classList.remove('hide');$('#hud').style.opacity=0}
     else{$('#winT').textContent=word(LV[li])+' — готово';$('#winS').innerHTML=`Взмахов <b>${lvlSw}</b> · время <b>${sec(lvlTime)}</b>`;$('#next').textContent=`Дальше: ${word(LV[li+1])} →`;$('#win').classList.remove('hide')}}}
   shake*=Math.exp(-dt*12);cam.position.copy(camBase).add(rv(shake));
