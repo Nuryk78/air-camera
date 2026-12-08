@@ -384,7 +384,7 @@ function complete(){state='fall';doneT=T;hud();const push=[.75,.7,.55,.45,.35][l
     if(pc.body){const b=pc.body;b.wakeUp();b.velocity.x+=dv.x;b.velocity.y+=dv.y;b.velocity.z+=dv.z;const w=rv(3);b.angularVelocity.x+=w.x;b.angularVelocity.y+=w.y;b.angularVelocity.z+=w.z}
     else{pc.v.add(dv);pc.w.add(rv(1.2));if(li<LV.length-1)addBody(pc)}}
   if(li===LV.length-1)toDust()}
-function doCut(c){if(state!=='play'||count>=LV[li])return;count++;
+function doCut(c){if(state!=='play'||count>=LV[li])return;if(!c.nc)count++;
   let p0=c.p0;if(c.tgt&&!c.tgt.dead)p0=c.tgt.p.clone().addScaledVector(c.n,c.off);
   const only=c.only?new Set(c.only):null;
   if(pieces.length<BUD[li]&&splitLeft>0){let n=pieces.length;const out=[],born=[];
@@ -411,18 +411,39 @@ function slash(x1,y1,x2,y2){if(state!=='play')return;
   const hit=cand.length>0,tp=hit?cand[0].p.clone():p0;if(hit)tp.addScaledVector(n,-n.dot(tp.clone().sub(co)));
   lvlSw++;runSw++;spawnKatana(hit?tp:p0,d,n,T-.1,.24);
   if(!hit){sSlash(.6,false);return}
-  sched.push({t:T,n,p0:tp,d,own:true,only:cand});
-  const m=MULT[li],spread=Math.min(1.1,.2+m*.003);
+  sched.push({t:T,n,p0:tp,d,own:true,only:cand});swarm()}
+function swarm(){const m=MULT[li],spread=Math.min(1.1,.2+m*.003);
   for(let i=1;i<m;i++){const tq=pieces[Math.random()*pieces.length|0],nn=rv(1).normalize(),off=(Math.random()-.5)*.6*tq.br,pp=tq.p.clone().addScaledVector(nn,off),dd=rndDirIn(nn),t=T+.15+i/m*spread;
     sched.push({t,n:nn,p0:pp,d:dd,tgt:tq,off});spawnKatana(pp,dd,nn,t-.2,.4)}}
 function autoSlash(){const big=pieces.filter(p=>p.br>.12),tq=(big.length?big:pieces)[Math.random()*(big.length||pieces.length)|0],sc=(tq?tq.p:C).clone().project(cam),cx=(sc.x+1)/2*innerWidth,cy=(1-sc.y)/2*innerHeight,a=Math.random()*Math.PI,r=Math.min(innerWidth,innerHeight)*.3,o=0;
   slash(cx-Math.cos(a)*r-Math.sin(a)*o,cy-Math.sin(a)*r+Math.cos(a)*o,cx+Math.cos(a)*r-Math.sin(a)*o,cy+Math.sin(a)*r+Math.cos(a)*o)}
 const st=$('#stage');
 st.addEventListener('contextmenu',e=>e.preventDefault());
-st.addEventListener('pointerdown',e=>{audio();if(!e.isPrimary||state!=='play')return;down=true;sx=e.clientX;sy=e.clientY;trail=[{x:sx,y:sy,t:performance.now()}];st.setPointerCapture(e.pointerId)});
+/* finger path: each piece is cut along the line between where the finger entered it and where it left it */
+let stroke=null;const _s2=new V3();
+function scr(pc){_s2.copy(pc.p).project(cam);const th=Math.tan(THREE.MathUtils.degToRad(cam.fov/2));
+  return [(_s2.x+1)/2*innerWidth,(1-_s2.y)/2*innerHeight,pc.br/(pc.p.distanceTo(cam.position)*th)*innerHeight/2*.85]}
+function segDist(px,py,x1,y1,x2,y2){const ex=x2-x1,ey=y2-y1,t=Math.max(0,Math.min(1,((px-x1)*ex+(py-y1)*ey)/(ex*ex+ey*ey||1)));return Math.hypot(x1+ex*t-px,y1+ey*t-py)}
+function strokeStep(x1,y1,x2,y2,final){if(state!=='play'||!stroke)return;const cuts=[];
+  for(const pc of pieces){const [px,py,r]=scr(pc),in1=Math.hypot(x1-px,y1-py)<r,in2=Math.hypot(x2-px,y2-py)<r,e=stroke.ent.get(pc);
+    if(e){const ax=x1-e[0],ay=y1-e[1],bx=x2-x1,by=y2-y1,la=Math.hypot(ax,ay),lb=Math.hypot(bx,by);
+      if(!in2){cuts.push([pc,e[0],e[1],x2,y2]);stroke.ent.delete(pc)}
+      else if(la>r*.45&&lb>2&&(ax*bx+ay*by)/(la*lb)<.75){cuts.push([pc,e[0],e[1],x1,y1]);stroke.ent.delete(pc)}
+      else if(final&&Math.hypot(x2-e[0],y2-e[1])>r*.5)cuts.push([pc,e[0],e[1],x2,y2])}
+    else if(in2)stroke.ent.set(pc,[x1,y1]);
+    else if(!in1&&segDist(px,py,x1,y1,x2,y2)<r)cuts.push([pc,x1,y1,x2,y2])}
+  if(cuts.length)ownCuts(cuts)}
+function ownCuts(cuts){const co=cam.position,list=[];
+  for(const [pc,x1,y1,x2,y2] of cuts){if(Math.hypot(x2-x1,y2-y1)<6)continue;const r1=ray(x1,y1),r2=ray(x2,y2),n=new V3().crossVectors(r1,r2);if(n.lengthSq()<1e-12)continue;n.normalize();
+    const tp=pc.p.clone();tp.addScaledVector(n,-n.dot(tp.clone().sub(co)));const dep=pc.p.distanceTo(co),d=r2.clone().multiplyScalar(dep).sub(r1.clone().multiplyScalar(dep));d.addScaledVector(n,-d.dot(n));if(d.lengthSq()<1e-9)continue;d.normalize();
+    list.push({t:T,n,p0:tp,d,own:true,only:[pc],nc:true});spawnKatana(tp,d,n,T-.1,.24)}
+  if(!list.length)return;stroke.hit=true;lvlSw++;runSw++;hideHint();list[list.length-1].nc=false;for(const c of list)doCut(c);swarm()}
+st.addEventListener('pointerdown',e=>{audio();if(!e.isPrimary||state!=='play')return;down=true;sx=e.clientX;sy=e.clientY;trail=[{x:sx,y:sy,t:performance.now()}];
+  stroke={ent:new Map(),hit:false,lx:sx,ly:sy};for(const pc of pieces){const [px,py,r]=scr(pc);if(Math.hypot(sx-px,sy-py)<r)stroke.ent.set(pc,[sx,sy])}try{st.setPointerCapture(e.pointerId)}catch(_){}});
 st.addEventListener('pointermove',e=>{if(!down||!e.isPrimary)return;const x=e.clientX,y=e.clientY;trail.push({x,y,t:performance.now()});
-  if(Math.hypot(x-sx,y-sy)>280){slash(sx,sy,x,y);sx=x;sy=y;hideHint()}});
-const up=e=>{if(!down||!e.isPrimary)return;down=false;if(Math.hypot(e.clientX-sx,e.clientY-sy)>40){slash(sx,sy,e.clientX,e.clientY);hideHint()}};
+  strokeStep(stroke.lx,stroke.ly,x,y,false);stroke.lx=x;stroke.ly=y});
+const up=e=>{if(!down||!e.isPrimary)return;down=false;const x=e.clientX,y=e.clientY;strokeStep(stroke.lx,stroke.ly,x,y,true);
+  if(!stroke.hit&&state==='play'&&Math.hypot(x-sx,y-sy)>40){lvlSw++;runSw++;sSlash(.6,false);hideHint()}stroke=null};
 st.addEventListener('pointerup',up);st.addEventListener('pointercancel',()=>down=false);
 function hideHint(){$('#hint').style.opacity=0}
 addEventListener('click',e=>{if(e.target.closest('button'))e.target.closest('button').blur()},true);
