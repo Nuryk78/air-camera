@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>1 разрез vs 10 000</title>
-<meta name="claude:search" content="3D-игра, в которой игрок сам режет висящий фрукт теневой катаной: проводишь мышкой или пальцем через фрукт, и он разрезается по линии взмаха. Уровни от 1 до 10 000 разрезов, на поздних уровнях за взмах летит рой фиолетовых светящихся катан, а фрукт рассыпается в пыль. Можно выбрать арбуз, лимон, апельсин, яблоко или киви. Похоже на ASMR-ролики про нарезку и на Fruit Ninja.">
+<meta name="claude:search" content="3D-игра, в которой игрок сам режет висящий фрукт теневой катаной, а куски с физикой падают на доску: проводишь мышкой или пальцем через фрукт, и он разрезается по линии взмаха. Уровни от 1 до 10 000 разрезов, на поздних уровнях за взмах летит рой светящихся мечей, а фрукт рассыпается в пыль. Можно выбрать арбуз, лимон, апельсин, яблоко или киви, а также меч (катана, меч, сабля, тесак, коса) и цвет разреза. Похоже на ASMR-ролики про нарезку и на Fruit Ninja.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Камера и руки">
 <meta property="og:title" content="1 разрез vs 10 000 разрезов">
@@ -44,13 +44,17 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hi
 .ov{position:fixed;inset:0;display:grid;place-items:center;padding:16px;transition:opacity .35s}
 .ov.hide{opacity:0;pointer-events:none;visibility:hidden}
 #menu,#final{background:radial-gradient(ellipse at 50% 55%,#07060c55,#07060cee 75%)}
-.card{text-align:center;max-width:540px;width:100%}
+.card{text-align:center;max-width:620px;width:100%}
 .card h1{margin:0 0 4px;font-size:clamp(34px,8vw,52px)}
 .vs{font:600 20px Unbounded,sans-serif;color:var(--mut);margin:4px 0}
 .red{color:var(--acc)}
 .sub{color:var(--mut);margin:12px 0 0}
 .fruits{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:22px 0}
 .fruits button{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px 8px 10px;border-radius:99px;border:1px solid #ffffff2a;background:#ffffff0d;color:var(--ink);font:700 15px Manrope,sans-serif;cursor:pointer}
+.opts{display:flex;flex-direction:column;align-items:center;gap:6px;margin:-8px 0 16px}.opts>span{color:var(--mut);font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.opts .fruits{margin:0;gap:6px}.sw button{min-height:40px;padding:5px 12px 5px 6px;font-size:13px;gap:4px}.sw svg{width:30px;height:30px}
+.cl button{width:38px;min-height:38px;padding:0;justify-content:center}.cl button i{width:22px;height:22px;box-shadow:0 0 10px currentColor}
+.ov{overflow-y:auto}
 .fruits button i{width:18px;height:18px;border-radius:50%;box-shadow:inset -3px -3px 0 #0004}
 .fruits button[aria-pressed=true]{border-color:var(--vio);background:#9b5cff38;box-shadow:0 0 0 1px var(--vio)}
 button:focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -86,6 +90,8 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
     <h1 class="big red">10 000 разрезов</h1>
     <p class="sub">Теневые катаны. Режешь ты сам.</p>
     <div class="fruits" data-role="pick"></div>
+    <div class="opts"><span>Меч</span><div class="fruits sw" data-role="sword1"></div></div>
+    <div class="opts"><span>Цвет</span><div class="fruits cl" data-role="col1"></div></div>
     <button class="go" id="play" type="button">Играть</button>
   </div>
 </div>
@@ -104,6 +110,8 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
     <p class="stat" id="finS"></p>
     <p class="sub" style="font-size:18px;color:var(--ink)">Что разрежем дальше?</p>
     <div class="fruits" data-role="again"></div>
+    <div class="opts"><span>Меч</span><div class="fruits sw" data-role="sword2"></div></div>
+    <div class="opts"><span>Цвет</span><div class="fruits cl" data-role="col2"></div></div>
     <button class="go" id="again" type="button">Ещё раз</button>
   </div>
 </div>
@@ -131,7 +139,13 @@ const FRUITS={
 };
 const LV=[1,10,100,1000,10000],MULT=[1,1,4,30,300],BUD=[2,64,450,700,700],SEP=[.9,.35,.18,.08,.05];
 const C=new V3(0,2.4,0);
-let fruitKey='watermelon',F=FRUITS.watermelon;
+let fruitKey='watermelon',F=FRUITS.watermelon,swordKey='katana',colKey='violet';
+const COLORS={violet:{name:'Фиолетовый',hex:'#a66bff',g:[.6,.25,1]},red:{name:'Красный',hex:'#ff4d5e',g:[1,.12,.18]},blue:{name:'Синий',hex:'#4da6ff',g:[.15,.5,1]},
+  gold:{name:'Золотой',hex:'#ffc23a',g:[1,.62,.08]},green:{name:'Зелёный',hex:'#3dff86',g:[.12,1,.38]},white:{name:'Белый',hex:'#eef0ff',g:[.75,.8,1]}};
+const SLASH={hex:'#a66bff',light:'225,205,255'};
+try{swordKey=localStorage.getItem('kc-sword')||swordKey;colKey=localStorage.getItem('kc-col')||colKey}catch(e){}
+if(!SWORDS_OK(swordKey))swordKey='katana';
+function SWORDS_OK(k){return ['katana','sword','sabre','cleaver','scythe'].includes(k)}
 
 /* ---------- renderer & scene ---------- */
 const renderer=new THREE.WebGLRenderer({antialias:true});
@@ -159,10 +173,10 @@ const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scen
 const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.9,.5,2.3);composer.addPass(bloom);composer.addPass(new OutputPass());
 
 /* ---------- fruit material (procedural flesh/skin in shader) ---------- */
-const U={uTime:{value:0},uBurn0:{value:1e9},uFlash:{value:0},uType:{value:0},uRindA:{value:.85},uOuterA:{value:.94},uSkinRough:{value:.4},
+const U={uGlow:{value:new THREE.Color(.6,.25,1)},uTime:{value:0},uBurn0:{value:1e9},uFlash:{value:0},uType:{value:0},uRindA:{value:.85},uOuterA:{value:.94},uSkinRough:{value:.4},
   uRadii:{value:new V3(1,1,1)},uSkinA:{value:new THREE.Color()},uSkinB:{value:new THREE.Color()},uFlesh:{value:new THREE.Color()},uFlesh2:{value:new THREE.Color()},uRind:{value:new THREE.Color()},uCore:{value:new THREE.Color()}};
 const fruitMat=new THREE.MeshStandardMaterial({roughness:.4});
-const GL=`uniform float uBurn0;uniform float uTime,uFlash,uType,uRindA,uOuterA,uSkinRough;uniform vec3 uRadii,uSkinA,uSkinB,uFlesh,uFlesh2,uRind,uCore;
+const GL=`uniform vec3 uGlow;uniform float uBurn0;uniform float uTime,uFlash,uType,uRindA,uOuterA,uSkinRough;uniform vec3 uRadii,uSkinA,uSkinB,uFlesh,uFlesh2,uRind,uCore;
 varying vec3 vF;varying float vK;varying float vC;
 float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
 float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -179,13 +193,13 @@ vec3 fruitColor(){vec3 p=vF;vec3 q=p/uRadii;float r=length(q);float ra=length(q.
  if(t==2){c=mix(c,uCore,1.-smoothstep(.18,.3,ra));float a=fract(ang/6.2832*5.);float d=length(vec2(min(a,1.-a)*ra*5.,q.x*1.6));if(ra>.1&&ra<.24&&d<.12)c=vec3(.25,.12,.04);}
  if(t==3){c=mix(c,uCore,1.-smoothstep(.22,.3,ra));vec2 g=vec2(ang/6.2832*40.,q.x*8.);vec2 ci=floor(g);vec2 f=fract(g)-.5;float rr=.36+.05*(h3(vec3(ci,2.))-.5);if(length(vec3(f.x*.8,f.y*.7,(ra-rr)*9.))<.3&&h3(vec3(ci,5.))>.25)c=vec3(.03,.025,.02);}
  c=mix(c,uRind,smoothstep(uRindA,uRindA+.025,r));c=mix(c,uSkinB,smoothstep(uOuterA,uOuterA+.015,r));return c;}
-vec3 glowCol(){float g=vK>.5?exp(-max(uTime-vC,0.)*3.5):0.;return vec3(.55,.2,1.)*(g*6.+uFlash*vK*1.2);}
+vec3 glowCol(){float g=vK>.5?exp(-max(uTime-vC,0.)*3.5):0.;return uGlow*(g*6.+uFlash*vK*1.2);}
 `;
 fruitMat.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
   s.vertexShader='attribute vec3 fpos;attribute float kind;attribute float ctime;varying vec3 vF;varying float vK;varying float vC;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvF=fpos;vK=kind;vC=ctime;');
   s.fragmentShader=GL+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=fruitColor();float bb=clamp((uTime-uBurn0)/1.7,0.,1.);float bn=fbm(vF*2.6+3.);float th=bb*1.4-.32;if(bn<th)discard;float dk=smoothstep(0.,.3,bb);float vv=1.-smoothstep(0.,.05,abs(fbm(vF*5.)-.5));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.015,.01,.025),dk);')
     .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=vK>.5?.38:uSkinRough;')
-    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=glowCol()*(1.-dk)+vec3(.6,.2,1.)*((1.-smoothstep(0.,.08,bn-th))*step(.001,bb)*6.+dk*vv*2.5);');};
+    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=glowCol()*(1.-dk)+uGlow*((1.-smoothstep(0.,.08,bn-th))*step(.001,bb)*6.+dk*vv*2.5);');};
 function applyFruit(k){fruitKey=k;F=FRUITS[k];U.uType.value=F.type;U.uRindA.value=F.rindA;U.uOuterA.value=F.outerA;U.uSkinRough.value=F.rough;U.uRadii.value.set(...F.radii);
   for(const n of ['skinA','skinB','flesh','flesh2','rind','core'])U['u'+n[0].toUpperCase()+n.slice(1)].value.set(F[n]);}
 
@@ -208,8 +222,9 @@ function finalize(pc){let n=0,br=0;for(const f of pc.f)n+=f.v.length-2;
   g.computeBoundingSphere();pc.pts=P;pc.br=Math.sqrt(br);
   const m=new THREE.Mesh(g,fruitMat);m.castShadow=pc.br>.16;m.receiveShadow=true;pc.mesh=m;scene.add(m);sync(pc);return pc}
 function sync(pc){pc.mesh.position.copy(pc.p);pc.mesh.quaternion.copy(pc.q)}
-function kill(pc){scene.remove(pc.mesh);pc.mesh.geometry.dispose();if(pc.body){world.removeBody(pc.body);pc.body=null}}
+function kill(pc){scene.remove(pc.mesh);pc.mesh.geometry.dispose();pc.dead=true;if(pc.body){world.removeBody(pc.body);pc.body=null;if(pc.bk==='big')nConvex--;else if(pc.bk==='mid')nMid--}}
 function split(pc,nW,p0W,time){
+  if(pc.body){const b=pc.body;pc.p.set(b.position.x,b.position.y,b.position.z);pc.q.set(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w);pc.v.set(b.velocity.x,b.velocity.y,b.velocity.z);pc.w.set(b.angularVelocity.x,b.angularVelocity.y,b.angularVelocity.z)}
   const qi=pc.q.clone().invert(),n=nW.clone().applyQuaternion(qi),d=n.dot(p0W.clone().sub(pc.p).applyQuaternion(qi));
   if(Math.abs(d)>=pc.br)return null;
   const A=[],B=[],cap=[];
@@ -233,17 +248,32 @@ function child(faces,par,nW,sg){let cx=0,cy=0,cz=0,k=0;for(const f of faces)for(
     p:par.p.clone().add(c.clone().applyQuaternion(par.q)),q:par.q.clone(),v:par.v.clone().addScaledVector(nW,sg*SEP[li]).add(rv(.03)),w:par.w.clone().add(rv(.35))})}
 
 /* ---------- katanas & slash streaks ---------- */
-function bladeShape(){const s=new THREE.Shape();s.moveTo(-.07,-1.5);s.lineTo(.065,-1.5);s.quadraticCurveTo(.1,.6,.0,1.7);s.quadraticCurveTo(-.05,.6,-.07,-1.5);return s}
-const bladeG=new THREE.ExtrudeGeometry(bladeShape(),{depth:.03,bevelEnabled:false,curveSegments:10});bladeG.translate(0,0,-.015);
+const SWORDS={
+  katana:{name:'Катана',pts:y=>[-.07+.05*y*y/9,.065+.05*y*y/9],len:[-1.5,1.7],tip:0},
+  sword:{name:'Меч',pts:()=>[-.085,.085],len:[-1.5,1.55],tip:.35},
+  sabre:{name:'Сабля',pts:y=>{const o=.16*((y+1.5)/3.2)**2;return[-.06+o,.07+o]},len:[-1.5,1.75],tip:0},
+  cleaver:{name:'Тесак',pts:y=>[-.06,.2+.05*(y+1.5)/2.6],len:[-1.5,1.1],tip:.1,au:[1.35,1.9]},
+  scythe:{name:'Коса',pts:y=>{const u=(y+1.5)/3.3,o=.75*u**3;return[-.05+o,.06+o*1.02-.04*u]},len:[-1.5,1.8],tip:0}};
+function bladeShape(k){const S=SWORDS[k],[y0,y1]=S.len,N=24,L=[],R=[];
+  for(let i=0;i<=N;i++){const y=y0+(y1-y0-S.tip)*i/N,[a,b]=S.pts(y);L.push([a,y]);R.push([b,y])}
+  const s=new THREE.Shape();s.moveTo(L[0][0],L[0][1]);for(const p of R)s.lineTo(p[0],p[1]);
+  const [ta,tb]=S.pts(y1-S.tip);s.lineTo(S.tip?(ta+tb)/2:ta,y1);for(let i=N;i>=0;i--)s.lineTo(L[i][0],L[i][1]);return s}
+let bladeG=null;
+function bladeGeo(k){const g=new THREE.ExtrudeGeometry(bladeShape(k),{depth:.03,bevelEnabled:false,curveSegments:4});g.translate(0,0,-.015);return g}
 const bladeM=new THREE.MeshStandardMaterial({color:'#17141f',metalness:1,roughness:.28});
 const auraM=new THREE.MeshBasicMaterial({color:new THREE.Color(.6,.25,1).multiplyScalar(7),transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false});
 const aura2M=auraM.clone();aura2M.opacity=.16;
 const guardG=new THREE.CylinderGeometry(.17,.17,.04,24),handleG=new THREE.CylinderGeometry(.05,.05,.85,10),darkM=new THREE.MeshStandardMaterial({color:'#0c0b10',roughness:.6});
-function makeKatana(){const g=new THREE.Group();const b=new THREE.Mesh(bladeG,bladeM);b.castShadow=true;
+function makeKatana(){bladeG=bladeG||bladeGeo(swordKey);const g=new THREE.Group();const b=new THREE.Mesh(bladeG,bladeM);b.castShadow=true;
   const a1=new THREE.Mesh(bladeG,auraM);a1.scale.set(2.2,1.05,1.6);const a2=new THREE.Mesh(bladeG,aura2M);a2.scale.set(4,1.1,2);
   const gd=new THREE.Mesh(guardG,darkM);gd.position.y=-1.52;const h=new THREE.Mesh(handleG,darkM);h.position.y=-1.97;
-  g.add(b,a1,a2,gd,h);g.visible=false;scene.add(g);return {g,t0:-9,dur:0,p0:new V3(),d:new V3()}}
+  g.add(b,a1,a2,gd,h);g.visible=false;scene.add(g);return {g,bl:[b,a1,a2],t0:-9,dur:0,p0:new V3(),d:new V3()}}
 const KAT=Array.from({length:48},makeKatana);
+function applySword(k){if(!SWORDS[k])k='katana';swordKey=k;const g=bladeGeo(k),au=SWORDS[k].au||[2.2,4];for(const x of KAT){for(const m of x.bl)m.geometry=g;x.bl[1].scale.x=au[0];x.bl[2].scale.x=au[1]}if(bladeG&&bladeG!==g)bladeG.dispose();bladeG=g}
+function applyColor(k){if(!COLORS[k])k='violet';colKey=k;const c=COLORS[k];SLASH.hex=c.hex;const cc=new THREE.Color(c.hex),rgb=[cc.r,cc.g,cc.b];
+  const lum=.2126*c.g[0]+.7152*c.g[1]+.0722*c.g[2],gn=c.g.map(v=>v*Math.min(1,.38/lum));U.uGlow.value.setRGB(...gn);auraM.color.setRGB(...gn).multiplyScalar(7);aura2M.color.copy(auraM.color);rim.color.set(c.hex);
+  for(const st of STR)st.m.material.color.setRGB(...gn).lerp(new THREE.Color(1,1,1),.25).multiplyScalar(6);
+  SLASH.light=rgb.map(v=>Math.round(255*(.55+.45*Math.sqrt(v)))).join(',');document.documentElement.style.setProperty('--vio',c.hex)}
 function streakTex(){const c=document.createElement('canvas');c.width=256;c.height=32;const g=c.getContext('2d');const gr=g.createLinearGradient(0,0,256,0);
   gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(.65,'rgba(255,255,255,.8)');gr.addColorStop(.85,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');
   g.fillStyle=gr;g.filter='blur(3px)';g.fillRect(0,12,256,8);const t=new THREE.CanvasTexture(c);return t}
@@ -269,7 +299,7 @@ function toDust(){for(const pc of pieces)kill(pc);pieces=[];const [rx,ry,rz]=F.r
     dP.set([C.x+x,C.y+y,C.z+z],i*3);const s=1.6+Math.random()*1.4;dV.set([x*s+(Math.random()-.5)*.5,y*s+(Math.random()-.5)*.5,z*s+(Math.random()-.5)*.5],i*3);
     dS[i]=.018+Math.random()*.04;dR.set([Math.random()*6,Math.random()*6,Math.random()*6],i*3);dust.setColorAt(i,colAt(x,y,z))}
   dust.count=DN;dust.instanceColor.needsUpdate=true;dustT=T;dustOn=true;sWhoosh()}
-function updDust(dt,shrink){if(!dust.count)return;const fall=T-dustT>1.4;const db=Math.min(1,Math.max(0,(T-dustBurnT)/1.7));dust.material.color.setScalar(1-.97*Math.min(1,db*3));dust.material.emissive.setRGB(2.4*db*(1-db),.8*db*(1-db),4*db*(1-db));shrink*=1-db*db;if(db>0&&db<.85)for(let j=0;j<Math.ceil(dt*60*14*(1-db));j++){const i=Math.random()*dust.count|0;flame(dP[i*3],dP[i*3+1],dP[i*3+2],.3)}if(dustOn&&T-dustT>4.2&&db===0)return;
+function updDust(dt,shrink){if(!dust.count)return;const fall=T-dustT>1.4;const db=Math.min(1,Math.max(0,(T-dustBurnT)/1.7));dust.material.color.setScalar(1-.97*Math.min(1,db*3));dust.material.emissive.copy(U.uGlow.value).multiplyScalar(4*db*(1-db));shrink*=1-db*db;if(db>0&&db<.85)for(let j=0;j<Math.ceil(dt*60*14*(1-db));j++){const i=Math.random()*dust.count|0;flame(dP[i*3],dP[i*3+1],dP[i*3+2],.3)}if(dustOn&&T-dustT>4.2&&db===0)return;
   for(let i=0;i<dust.count;i++){const k=i*3;
     if(dustOn){if(fall)dV[k+1]-=12*dt;else{const f=Math.exp(-2.4*dt);dV[k]*=f;dV[k+1]*=f;dV[k+2]*=f;dV[k+1]+=Math.sin(T*2+i)*.02}
       dP[k]+=dV[k]*dt;dP[k+1]+=dV[k+1]*dt;dP[k+2]+=dV[k+2]*dt;
@@ -292,8 +322,12 @@ function hullShape(pc){const P=pc.pts,pick=new Set();
   try{const h=new ConvexHull().setFromPoints([...pick].map(i=>new V3(P[i],P[i+1],P[i+2]))),vm=new Map(),verts=[],faces=[];
     for(const f of h.faces){const idx=[];let e=f.edge;do{const vn=e.head();if(!vm.has(vn)){vm.set(vn,verts.length);verts.push(new CANNON.Vec3(vn.point.x,vn.point.y,vn.point.z))}idx.push(vm.get(vn));e=e.next}while(e!==f.edge);faces.push(idx)}
     if(faces.length<4)return null;{let cx=0,cy=0,cz=0;for(const v of verts){cx+=v.x;cy+=v.y;cz+=v.z}cx/=verts.length;cy/=verts.length;cz/=verts.length;for(const f of faces){const a=verts[f[0]],b=verts[f[1]],c=verts[f[2]];const ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=c.x-a.x,vy=c.y-a.y,vz=c.z-a.z;const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;if(nx*(a.x-cx)+ny*(a.y-cy)+nz*(a.z-cz)<0)f.reverse()}for(const v of verts){v.x-=cx;v.y-=cy;v.z-=cz}hullOff.set(cx,cy,cz)}const cp=new CANNON.ConvexPolyhedron({vertices:verts,faces});return cp.faceNormals.some(v=>!isFinite(v.x+v.y+v.z))?null:cp}catch(e){return null}}
-function addBody(pc){const big=pc.br>.25&&nConvex<40;let sh=big||(pc.br>.11&&nMid<160)?hullShape(pc):null,sphere=!sh;const off=sh?hullOff.clone():new CANNON.Vec3();if(sh){if(big)nConvex++;else nMid++}else sh=new CANNON.Sphere(Math.max(.015,pc.br*.55));
-  const b=new CANNON.Body({mass:Math.max(.02,pc.br**3*4),linearDamping:.04,angularDamping:sphere?.8:.1,collisionFilterGroup:big&&!sphere?2:4,collisionFilterMask:big&&!sphere?3:1});
+function addBody(pc){let bk=null,sh=null;
+  if(pc.br>.25&&nConvex<40){sh=hullShape(pc);if(sh)bk='big'}
+  if(!sh&&pc.br>.11&&nMid<160){sh=hullShape(pc);if(sh)bk='mid'}
+  const off=sh?hullOff.clone():new CANNON.Vec3();if(!sh)sh=new CANNON.Sphere(Math.max(.015,pc.br*.55));
+  if(bk==='big')nConvex++;else if(bk==='mid')nMid++;pc.bk=bk;const big=bk==='big';
+  const b=new CANNON.Body({mass:Math.max(.02,pc.br**3*4),linearDamping:.04,angularDamping:bk?.1:.8,collisionFilterGroup:big?2:bk?4:8,collisionFilterMask:big?3:1});
   b.addShape(sh,off);b.position.set(pc.p.x,pc.p.y,pc.p.z);b.quaternion.set(pc.q.x,pc.q.y,pc.q.z,pc.q.w);b.velocity.set(pc.v.x,pc.v.y,pc.v.z);b.angularVelocity.set(pc.w.x,pc.w.y,pc.w.z);
   b.sleepSpeedLimit=.12;b.sleepTimeLimit=.6;
   if(big)b.addEventListener('collide',e=>{const v=Math.abs(e.contact.getImpactVelocityAlongNormal());if(v>2.2&&T-lastThud>.07){lastThud=T;sThud(Math.min(1,.15+pc.br*.8))}});
@@ -302,9 +336,9 @@ function addBody(pc){const big=pc.br>.25&&nConvex<40;let sh=big||(pc.br>.11&&nMi
 /* ---------- dark flame ---------- */
 const FN=1800,fGeo=new THREE.BufferGeometry(),fPos=new Float32Array(FN*3),fVel=new Float32Array(FN*3),fAge=new Float32Array(FN).fill(9),fLife=new Float32Array(FN).fill(1),fSize=new Float32Array(FN);
 fGeo.setAttribute('position',new THREE.BufferAttribute(fPos,3));fGeo.setAttribute('age',new THREE.BufferAttribute(fAge,1));fGeo.setAttribute('life',new THREE.BufferAttribute(fLife,1));fGeo.setAttribute('size',new THREE.BufferAttribute(fSize,1));
-const fMat=new THREE.ShaderMaterial({uniforms:{uScale:{value:500}},transparent:true,depthWrite:false,
+const fMat=new THREE.ShaderMaterial({uniforms:{uScale:{value:500},uCol:U.uGlow},transparent:true,depthWrite:false,
   vertexShader:'uniform float uScale;attribute float age,life,size;varying float vA;void main(){vA=age/life;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=vA>=1.?0.:size*(.55+vA*1.2)*uScale/-mv.z;}',
-  fragmentShader:'varying float vA;void main(){vec2 p=gl_PointCoord-.5;p.x*=1.25+(.5-p.y)*.9;float d=length(p);if(d>.5)discard;float a=smoothstep(.5,.2,d)*(1.-vA*vA)*smoothstep(0.,.1,vA);vec3 c=mix(vec3(.01,0.,.02),vec3(.55,.18,1.)*1.8,smoothstep(.28,.5,d)*(1.-vA)*.7);gl_FragColor=vec4(c,a*.8);}'});
+  fragmentShader:'uniform vec3 uCol;varying float vA;void main(){vec2 p=gl_PointCoord-.5;p.x*=1.25+(.5-p.y)*.9;float d=length(p);if(d>.5)discard;float a=smoothstep(.5,.2,d)*(1.-vA*vA)*smoothstep(0.,.1,vA);vec3 c=mix(vec3(.01,0.,.02),uCol*1.8,smoothstep(.28,.5,d)*(1.-vA)*.7);gl_FragColor=vec4(c,a*.8);}'});
 const flames=new THREE.Points(fGeo,fMat);flames.frustumCulled=false;scene.add(flames);let fI=0;
 function flame(x,y,z,s){fLive=true;const i=fI++%FN,k=i*3;fPos[k]=x;fPos[k+1]=y;fPos[k+2]=z;fVel[k]=(Math.random()-.5)*.4;fVel[k+1]=1.1+Math.random()*1.1;fVel[k+2]=(Math.random()-.5)*.4;fAge[i]=0;fLife[i]=.45+Math.random()*.55;fSize[i]=s*(.6+Math.random()*.8)}
 let fLive=false;function updFlames(dt){if(!fLive)return;let any=false;for(let i=0;i<FN;i++){if(fAge[i]>=fLife[i])continue;any=true;const k=i*3;fAge[i]+=dt;fVel[k+1]+=.8*dt;fPos[k]+=(fVel[k]+Math.sin(fAge[i]*9+i)*.35)*dt;fPos[k+1]+=fVel[k+1]*dt;fPos[k+2]+=fVel[k+2]*dt}
@@ -338,18 +372,24 @@ $('#dots').innerHTML=LV.map(()=>'<i></i>').join('');
 function hud(){$('#lvl').textContent=word(LV[li]);$('#count').textContent=state==='menu'?'':`${fmt(count)} / ${fmt(LV[li])}`;
   [...$('#dots').children].forEach((d,i)=>d.className=i<li||(i===li&&count>=LV[li])?'done':i===li?'on':'');
   $('#mult').textContent=MULT[li]>1?`×${MULT[li]} ${MULT[li]<5?'катаны':'катан'} за взмах`:''}
-function newFruit(){burning=false;U.uBurn0.value=1e9;dustBurnT=1e9;for(const pc of pieces){if(pc.body){world.removeBody(pc.body);pc.body=null}pc.die=T;dying.push(pc)}pieces=[];
+function newFruit(){burning=false;U.uBurn0.value=1e9;dustBurnT=1e9;for(const pc of pieces){if(pc.body){world.removeBody(pc.body);pc.body=null}pc.die=T;dying.push(pc)}pieces=[];nConvex=0;nMid=0;
   if(dust.count){dustOn=false;dustT=T}
   pieces=[finalize({f:baseFaces(),o:new V3(),p:new V3(C.x,7.5,C.z),q:new THREE.Quaternion().setFromEuler(new THREE.Euler(0,Math.random()*6,.15)),v:new V3(),w:new V3()})];enterT=T}
 let runTime=0,runSw=0,lvlTime=0,lvlSw=0;const sec=t=>t.toFixed(1).replace('.',',')+' с';
-function startLevel(i){burnStarted=false;if(i===0){runTime=0;runSw=0}lvlTime=0;lvlSw=0;li=i;count=0;sched=[];state='enter';newFruit();hud();$('#win').classList.add('hide');$('#final').classList.add('hide');$('#hud').style.opacity=1}
+function startLevel(i){burnStarted=false;auraM.opacity=i>=3?.32:.55;aura2M.opacity=i>=3?.07:.16;if(i===0){runTime=0;runSw=0}lvlTime=0;lvlSw=0;li=i;count=0;sched=[];state='enter';newFruit();hud();$('#win').classList.add('hide');$('#final').classList.add('hide');$('#hud').style.opacity=1}
 function complete(){state='fall';doneT=T;hud();const push=[.75,.7,.55,.45,.35][li];
-  for(const pc of pieces){pc.fall=true;const o=pc.p.clone().sub(C);o.y*=.3;if(o.lengthSq()>1e-6)o.normalize();
-    pc.v.add(o.multiplyScalar(push)).add(new V3((Math.random()-.5)*.6,Math.random()*.6,(Math.random()-.5)*.4));pc.w.add(rv(1.2))}
-  nConvex=0;nMid=0;if(li<LV.length-1)for(const pc of pieces)addBody(pc);
+  for(const pc of pieces){pc.fall=true;const o=pc.p.clone().sub(C);o.y=0;if(o.lengthSq()>1e-6)o.normalize();
+    const dv=o.multiplyScalar(push).add(new V3((Math.random()-.5)*.6,2+Math.random()*1.6,(Math.random()-.5)*.4));
+    if(pc.body){const b=pc.body;b.wakeUp();b.velocity.x+=dv.x;b.velocity.y+=dv.y;b.velocity.z+=dv.z;const w=rv(3);b.angularVelocity.x+=w.x;b.angularVelocity.y+=w.y;b.angularVelocity.z+=w.z}
+    else{pc.v.add(dv);pc.w.add(rv(1.2));if(li<LV.length-1)addBody(pc)}}
   if(li===LV.length-1)toDust()}
 function doCut(c){if(state!=='play'||count>=LV[li])return;count++;
-  if(pieces.length<BUD[li]&&splitLeft>0){let n=pieces.length;const out=[];for(const pc of pieces){const r=n<BUD[li]&&splitLeft>0?split(pc,c.n,c.p0,T):null;if(r)splitLeft--;if(r){kill(pc);out.push(r[0],r[1]);n++}else out.push(pc)}pieces=out}
+  let p0=c.p0;if(c.tgt&&!c.tgt.dead)p0=c.tgt.p.clone().addScaledVector(c.n,c.off);
+  const only=c.only?new Set(c.only):null;
+  if(pieces.length<BUD[li]&&splitLeft>0){let n=pieces.length;const out=[],born=[];
+    for(const pc of pieces){const ok=only?only.has(pc):pc.p.distanceToSquared(p0)<1.1;const r=ok&&n<BUD[li]&&splitLeft>0?split(pc,c.n,p0,T):null;
+      if(r){splitLeft--;kill(pc);out.push(r[0],r[1]);born.push(r[0],r[1]);n++}else out.push(pc)}
+    pieces=out;for(const pc of born){pc.v.y+=c.own?.9:.3;addBody(pc)}}
   else U.uFlash.value=Math.min(.8,U.uFlash.value+.1);
   if(c.own){shake=.06;sSlash(1,true)}else sSlash(.45,false);
   if(c.own||li<3||Math.random()<.07)spawnStreak(c.p0,c.d);hud();if(count>=LV[li])complete()}
@@ -362,18 +402,18 @@ function slash(x1,y1,x2,y2){if(state!=='play')return;
   const r1=ray(x1,y1),r2=ray(x2,y2),n=new V3().crossVectors(r1,r2);if(n.lengthSq()<1e-9)return;n.normalize();
   const co=cam.position,toC=C.clone().sub(co),dist=n.dot(toC),p0=C.clone().addScaledVector(n,-dist);
   const dep=toC.length(),d=co.clone().addScaledVector(r2,dep).sub(co.clone().addScaledVector(r1,dep));d.addScaledVector(n,-d.dot(n)).normalize();
-  const sc=C.clone().project(cam),cx=(sc.x+1)/2*innerWidth,cy=(1-sc.y)/2*innerHeight,
-    rpx=Math.max(...F.radii)/(dep*Math.tan(THREE.MathUtils.degToRad(cam.fov/2)))*innerHeight/2;
-  const ex=x2-x1,ey=y2-y1,t=Math.max(0,Math.min(1,((cx-x1)*ex+(cy-y1)*ey)/(ex*ex+ey*ey))),sd=Math.hypot(x1+ex*t-cx,y1+ey*t-cy);
-  const nl=n.clone().applyQuaternion(pieces[0]?pieces[0].q.clone().invert():new THREE.Quaternion()),ext=Math.hypot(nl.x*F.radii[0],nl.y*F.radii[1],nl.z*F.radii[2]);
-  const hit=Math.abs(dist)<ext*.93&&sd<rpx;
-  lvlSw++;runSw++;spawnKatana(p0,d,n,T,.24);
+  const th=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),ex=x2-x1,ey=y2-y1,L2=ex*ex+ey*ey||1,cand=[],_s=new V3();
+  for(const pc of pieces){_s.copy(pc.p).project(cam);const px=(_s.x+1)/2*innerWidth,py=(1-_s.y)/2*innerHeight,pd=pc.p.distanceTo(co),rp=pc.br/(pd*th)*innerHeight/2;
+    const t=Math.max(0,Math.min(1,((px-x1)*ex+(py-y1)*ey)/L2)),sd=Math.hypot(x1+ex*t-px,y1+ey*t-py);
+    if(sd<rp*.9+4&&Math.abs(n.dot(_s.copy(pc.p).sub(co)))<pc.br*.78)cand.push(pc)}
+  const hit=cand.length>0,tp=hit?cand[0].p.clone():p0;if(hit)tp.addScaledVector(n,-n.dot(tp.clone().sub(co)));
+  lvlSw++;runSw++;spawnKatana(hit?tp:p0,d,n,T-.1,.24);
   if(!hit){sSlash(.6,false);return}
-  sched.push({t:T+.12,n,p0,d,own:true});
-  const m=MULT[li],spread=Math.min(1.1,.2+m*.003),R=Math.min(...F.radii);
-  for(let i=1;i<m;i++){const nn=rv(1).normalize(),pp=C.clone().addScaledVector(nn,(Math.random()-.5)*1.3*R),dd=rndDirIn(nn),t=T+.15+i/m*spread;
-    sched.push({t,n:nn,p0:pp,d:dd});spawnKatana(pp,dd,nn,t-.2,.4)}}
-function autoSlash(){const sc=C.clone().project(cam),cx=(sc.x+1)/2*innerWidth,cy=(1-sc.y)/2*innerHeight,a=Math.random()*Math.PI,r=Math.min(innerWidth,innerHeight)*.35,o=(Math.random()-.5)*r*.4;
+  sched.push({t:T,n,p0:tp,d,own:true,only:cand});
+  const m=MULT[li],spread=Math.min(1.1,.2+m*.003);
+  for(let i=1;i<m;i++){const tq=pieces[Math.random()*pieces.length|0],nn=rv(1).normalize(),off=(Math.random()-.5)*.6*tq.br,pp=tq.p.clone().addScaledVector(nn,off),dd=rndDirIn(nn),t=T+.15+i/m*spread;
+    sched.push({t,n:nn,p0:pp,d:dd,tgt:tq,off});spawnKatana(pp,dd,nn,t-.2,.4)}}
+function autoSlash(){const big=pieces.filter(p=>p.br>.12),tq=(big.length?big:pieces)[Math.random()*(big.length||pieces.length)|0],sc=(tq?tq.p:C).clone().project(cam),cx=(sc.x+1)/2*innerWidth,cy=(1-sc.y)/2*innerHeight,a=Math.random()*Math.PI,r=Math.min(innerWidth,innerHeight)*.3,o=0;
   slash(cx-Math.cos(a)*r-Math.sin(a)*o,cy-Math.sin(a)*r+Math.cos(a)*o,cx+Math.cos(a)*r-Math.sin(a)*o,cy+Math.sin(a)*r+Math.cos(a)*o)}
 const st=$('#stage');
 st.addEventListener('contextmenu',e=>e.preventDefault());
@@ -388,8 +428,8 @@ addEventListener('keydown',e=>{if(e.target.closest?.('button'))return;if(e.code=
   if(e.code==='Enter'){e.preventDefault();if(state==='menu')$('#play').click();else if(!$('#win').classList.contains('hide'))$('#next').click();else if(!$('#final').classList.contains('hide'))$('#again').click()}});
 function drawTrail(){const dpr=Math.min(devicePixelRatio,2),TW=Math.round(innerWidth*dpr),TH=Math.round(innerHeight*dpr);if(trailC.width!==TW||trailC.height!==TH){trailC.width=TW;trailC.height=TH}
   tg.setTransform(dpr,0,0,dpr,0,0);tg.clearRect(0,0,innerWidth,innerHeight);const now=performance.now();trail=trail.filter(p=>now-p.t<170);
-  if(trail.length<2)return;tg.lineCap='round';tg.shadowColor='#a66bff';tg.shadowBlur=16;
-  for(let i=1;i<trail.length;i++){const a=trail[i-1],b=trail[i],k=1-(now-b.t)/170;tg.strokeStyle=`rgba(225,205,255,${k})`;tg.lineWidth=1+7*k;tg.beginPath();tg.moveTo(a.x,a.y);tg.lineTo(b.x,b.y);tg.stroke()}}
+  if(trail.length<2)return;tg.lineCap='round';tg.shadowColor=SLASH.hex;tg.shadowBlur=16;
+  for(let i=1;i<trail.length;i++){const a=trail[i-1],b=trail[i],k=1-(now-b.t)/170;tg.strokeStyle=`rgba(${SLASH.light},${k})`;tg.lineWidth=1+7*k;tg.beginPath();tg.moveTo(a.x,a.y);tg.lineTo(b.x,b.y);tg.stroke()}}
 
 /* ---------- UI ---------- */
 function fruitButtons(role,onPick){const box=$(`.fruits[data-role=${role}]`);
@@ -397,6 +437,15 @@ function fruitButtons(role,onPick){const box=$(`.fruits[data-role=${role}]`);
   box.onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();onPick(b.dataset.k);for(const x of document.querySelectorAll('.fruits button'))x.setAttribute('aria-pressed',x.dataset.k===b.dataset.k)}}
 fruitButtons('pick',k=>{applyFruit(k);newFruit()});
 fruitButtons('again',k=>{applyFruit(k)});
+function optButtons(){
+  const swSvg=k=>{const sh=bladeShape(k).getPoints(6);const d=sh.map((p,i)=>(i?'L':'M')+(p.x*16+13).toFixed(1)+' '+(23-(p.y+1.5)*6.3).toFixed(1)).join('')+'Z';return `<svg viewBox="0 0 26 26" aria-hidden="true"><g transform="rotate(45 13 13)"><path d="${d}" fill="currentColor"/><path d="M10 23h6M13 23v4" stroke="#cfc8e8" stroke-width="1.6"/></g></svg>`};
+  for(const r of ['sword1','sword2'])$(`[data-role=${r}]`).innerHTML=Object.entries(SWORDS).map(([k,s])=>`<button type="button" data-k="${k}" aria-pressed="${k===swordKey}" style="color:var(--vio)">${swSvg(k)}<span style="color:var(--ink)">${s.name}</span></button>`).join('');
+  for(const r of ['col1','col2'])$(`[data-role=${r}]`).innerHTML=Object.entries(COLORS).map(([k,c])=>`<button type="button" data-k="${k}" aria-pressed="${k===colKey}" aria-label="${c.name}" title="${c.name}" style="color:${c.hex}"><i style="background:${c.hex}"></i></button>`).join('');
+  for(const r of ['sword','col'])for(const n of [1,2])$(`[data-role=${r}${n}]`).onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();const k=b.dataset.k;
+    if(r==='sword'){applySword(k);try{localStorage.setItem('kc-sword',k)}catch(e){}}else{applyColor(k);try{localStorage.setItem('kc-col',k)}catch(e){}}
+    for(const x of document.querySelectorAll(`[data-role^=${r}] button`))x.setAttribute('aria-pressed',x.dataset.k===k);
+    if(state==='menu'){const ex=pieces[0];if(ex){const n=new V3(1,0,0);spawnKatana(ex.p.clone(),new V3(0,-1,0).applyAxisAngle(new V3(0,0,1),.5),new V3(0,0,1),T,.5);sSlash(.5,false)}}}}
+optButtons();
 if(matchMedia('(pointer:coarse)').matches)$('#hint').textContent='Проведи пальцем через фрукт — это взмах катаны.';
 $('#play').onclick=()=>{audio();$('#menu').classList.add('hide');$('#hint').style.opacity=1;startLevel(0)};
 $('#next').onclick=()=>{audio();startLevel(li+1)};
@@ -413,7 +462,7 @@ addEventListener('resize',fit);
 const clock=new THREE.Clock(),_q=new THREE.Quaternion(),Y=new V3(0,1,0),_w=new V3();
 function updPieces(dt){
   if(state==='menu'||state==='enter'||state==='play'){_q.setFromAxisAngle(Y,.28*dt);
-    for(const pc of pieces){pc.p.sub(C).applyQuaternion(_q).add(C);pc.q.premultiply(_q)}}
+    for(const pc of pieces){if(pc.body)continue;pc.p.sub(C).applyQuaternion(_q).add(C);pc.q.premultiply(_q)}}
   if(state==='enter'||state==='menu'){const u=Math.min(1,(T-enterT)/.75),c1=1.70158,c3=c1+1,e=1+c3*Math.pow(u-1,3)+c1*Math.pow(u-1,2);
     if(pieces[0])pieces[0].p.y=7.5+(C.y-7.5)*e+(state==='menu'&&u>=1?Math.sin(T*1.6)*.06:0);if(state==='enter'&&u>=1)state='play'}
   for(const pc of pieces){
@@ -425,7 +474,7 @@ function updPieces(dt){
       if(pc.p.y+mn<fl){pc.p.y=fl-mn;if(pc.v.y<-2.5&&T-lastThud>.09){lastThud=T;sThud(Math.min(1,.25+pc.br))}pc.v.y*=-.22;pc.v.x*=.75;pc.v.z*=.75;pc.w.multiplyScalar(.6)}}
     sync(pc)}
   dying=dying.filter(pc=>{const k=1-(T-pc.die)/.45;if(k<=0){kill(pc);return false}pc.mesh.scale.setScalar(k);return true})}
-function tick(){const dt=Math.min(clock.getDelta(),.05);T+=dt;splitLeft=li>=3?8:16;if(world.bodies.length>6)world.step(1/60,dt,3);if(burning){const b=(T-burnT)/1.7;if(b>=1){for(const pc of pieces)kill(pc);pieces=[];burning=false}else if(pieces.length&&b<.85){const n=Math.ceil(Math.min(26,4+pieces.length*.6)*dt*60*(1-b*.7));for(let j=0;j<n;j++){const pc=pieces[Math.random()*pieces.length|0],r=pc.br*.55;flame(pc.p.x+(Math.random()-.5)*2*r,pc.p.y+(Math.random()-.3)*r,pc.p.z+(Math.random()-.5)*2*r,Math.min(.9,.22+pc.br*.45))}}}updFlames(dt);U.uTime.value=T;U.uFlash.value*=Math.exp(-dt*5);
+function tick(){const dt=Math.min(clock.getDelta(),.05);T+=dt;splitLeft=li>=3?8:16;if(world.bodies.length>6)world.step(1/60,dt,2);if(burning){const b=(T-burnT)/1.7;if(b>=1){for(const pc of pieces)kill(pc);pieces=[];burning=false}else if(pieces.length&&b<.85){const n=Math.ceil(Math.min(26,4+pieces.length*.6)*dt*60*(1-b*.7));for(let j=0;j<n;j++){const pc=pieces[Math.random()*pieces.length|0],r=pc.br*.55;flame(pc.p.x+(Math.random()-.5)*2*r,pc.p.y+(Math.random()-.3)*r,pc.p.z+(Math.random()-.5)*2*r,Math.min(.9,.22+pc.br*.45))}}}updFlames(dt);U.uTime.value=T;U.uFlash.value*=Math.exp(-dt*5);
   if(sched.length){const now=sched.filter(c=>c.t<=T);if(now.length){sched=sched.filter(c=>c.t>T);for(const c of now)doCut(c)}}
   updPieces(dt);
   updDust(dt,dustOn?1:Math.max(0,1-(T-dustT)/.45));if(!dustOn&&dust.count&&T-dustT>.45)dust.count=0;if(dustOn&&T-dustBurnT>1.75){dust.count=0;dustOn=false;dust.material.color.setScalar(1);dust.material.emissive.setScalar(0)}
@@ -439,7 +488,7 @@ function tick(){const dt=Math.min(clock.getDelta(),.05);T+=dt;splitLeft=li>=3?8:
     else{$('#winT').textContent=word(LV[li])+' — готово';$('#winS').innerHTML=`Взмахов <b>${lvlSw}</b> · время <b>${sec(lvlTime)}</b>`;$('#next').textContent=`Дальше: ${word(LV[li+1])} →`;$('#win').classList.remove('hide')}}}
   shake*=Math.exp(-dt*12);cam.position.copy(camBase).add(rv(shake));
   drawTrail();composer.render();requestAnimationFrame(tick)}
-applyFruit(fruitKey);fit();newFruit();hud();$('#load').remove();tick();
+applyFruit(fruitKey);applySword(swordKey);applyColor(colKey);fit();newFruit();hud();$('#load').remove();tick();
 }
 </script>
 </body>
