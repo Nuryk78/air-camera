@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Фигуры из пальцев</title>
+<style>
+  html,body { margin:0; height:100%; background:#000; color:#fff; overflow:hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  video { display:none; }
+  canvas { position:fixed; inset:0; width:100vw; height:100vh; }
+  #start { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:18px; background:#0b0b0f; z-index:10; text-align:center; padding:16px; }
+  #start h1 { margin:0; font-size:clamp(28px,5vw,52px); }
+  #start p { margin:0; max-width:580px; opacity:.8; line-height:1.55; }
+  #start button { font-size:19px; padding:13px 34px; border-radius:999px; border:0; cursor:pointer; background:#fff; color:#111; font-weight:700; }
+  #start button:disabled { opacity:.5; cursor:wait; }
+  #hint { position:fixed; left:0; right:0; top:45%; text-align:center; font-size:15px; opacity:.85; pointer-events:none; z-index:4; }
+  #hud { position:fixed; left:12px; bottom:10px; font-size:12px; opacity:.8; z-index:5; text-shadow:0 1px 2px #000; }
+  #setBanner { position:fixed; left:0; right:0; top:14%; text-align:center; font-size:clamp(20px,3vw,32px); font-weight:700;
+    opacity:0; transition:opacity .4s; pointer-events:none; z-index:6; text-shadow:0 2px 8px #000; }
+  #legend b { opacity:1; }
+  #legend { position:fixed; right:12px; bottom:10px; font-size:12px; opacity:.7; z-index:5; text-align:right; line-height:1.5; text-shadow:0 1px 2px #000; }
+  canvas { height:100dvh; }
+  #bar { position:fixed; top:max(10px, env(safe-area-inset-top)); left:0; right:0; display:flex; flex-wrap:wrap; justify-content:center;
+    gap:8px; padding:0 10px; z-index:7; pointer-events:none; }
+  #bar button { pointer-events:auto; min-width:44px; min-height:44px; padding:0 14px; border-radius:22px; border:1px solid rgba(255,255,255,.35);
+    background:rgba(0,0,0,.45); color:#fff; font:600 15px system-ui, sans-serif; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+    touch-action:manipulation; cursor:pointer; }
+  #bar button:active { background:rgba(255,255,255,.25); }
+  /* phones: smaller text, no keyboard hints, room for the toolbar */
+  @media (max-width:700px), (pointer:coarse) {
+    #legend { left:10px; right:10px; text-align:center; bottom:calc(30px + env(safe-area-inset-bottom)); font-size:11px; }
+    #hud { left:0; right:0; text-align:center; bottom:calc(8px + env(safe-area-inset-bottom)); font-size:11px; }
+    .keys { display:none; }
+    #setBanner { top:90px; }
+  }
+</style>
+</head>
+<body>
+<video id="video" playsinline autoplay muted></video>
+<canvas id="canvas"></canvas>
+
+<div id="start">
+  <h1>Фигуры из пальцев</h1>
+  <p>Покажите одну или обе руки: <b>над каждой рукой своя фигура</b>, сколько пальцев поднято — такая и фигура.<br>
+     Кнопка «Режим» (или клавиша <b>D</b>) включает режим из видео: одна фигура, а второй рукой (<b>большой + указательный</b>) меняется размер.</p>
+  <button id="go">Включить камеру</button>
+  <p id="status" style="font-size:13px;opacity:.6"></p>
+</div>
+<div id="hint"></div>
+<div id="hud">30 fps</div>
+<div id="legend"></div>
+<div id="setBanner"></div>
+<div id="bar" hidden>
+  <button data-act="prevSet" aria-label="Предыдущий набор">◀</button>
+  <button data-act="nextSet" aria-label="Следующий набор">Набор ▶</button>
+  <button data-act="mode">Режим</button>
+  <button data-act="smaller" aria-label="Меньше">−</button>
+  <button data-act="bigger" aria-label="Больше">+</button>
+  <button data-act="hands">Руки</button>
+  <button data-act="flip">Камера ⇄</button>
+</div>
+
+<script type="module">
+import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const hud = document.getElementById('hud');
+const hint = document.getElementById('hint');
+const statusEl = document.getElementById('status');
+const legend = document.getElementById('legend');
+const setBanner = document.getElementById('setBanner');
+
+let W = 0, H = 0; const DPR = Math.min(window.devicePixelRatio || 1, 2);
+function resize() { W = innerWidth; H = innerHeight; canvas.width = W * DPR; canvas.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+addEventListener('resize', resize); resize();
+
+/* ---------------- Shapes (by number of fingers) ---------------- */
+// returns {v:[[x,y,z]...], e:[[i,j]...]} in unit size
+function prism(n, h = 1, verticals = null, radii = null) {
+  const v = [], e = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2, r = radii ? radii[i % radii.length] : 0.75;
+    v.push([Math.cos(a) * r, -h / 2, Math.sin(a) * r]);
+    v.push([Math.cos(a) * r, h / 2, Math.sin(a) * r]);
+  }
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    e.push([i * 2, j * 2], [i * 2 + 1, j * 2 + 1]);
+    if (!verticals || i % verticals === 0) e.push([i * 2, i * 2 + 1]);
+  }
+  return { v, e };
+}
+function buildShape(n) {
+  if (n === 1) return { v: [[0, -1, 0], [0, 1, 0]], e: [[0, 1]] };
+  if (n === 2) return { v: [[-.7, -.7, 0], [.7, -.7, 0], [.7, .7, 0], [-.7, .7, 0]], e: [[0, 1], [1, 2], [2, 3], [3, 0]] };
+  if (n === 4) { // proper cube
+    const v = []; for (const x of [-.6, .6]) for (const y of [-.6, .6]) for (const z of [-.6, .6]) v.push([x, y, z]);
+    const e = []; for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) { const d = (i ^ j); if (d === 1 || d === 2 || d === 4) e.push([i, j]); }
+    return { v, e };
+  }
+  if (n === 0) return prism(40, 1, 10);   // cylinder: 2 circles + 4 verticals
+  return prism(n, 1.1);
+}
+
+// polyhedron from vertices: connect every pair at the shortest distance
+function byEdges(v) {
+  let min = Infinity;
+  for (let i = 0; i < v.length; i++) for (let j = i + 1; j < v.length; j++) min = Math.min(min, d3(v[i], v[j]));
+  const e = [];
+  for (let i = 0; i < v.length; i++) for (let j = i + 1; j < v.length; j++) if (d3(v[i], v[j]) < min * 1.01) e.push([i, j]);
+  return { v, e };
+}
+const d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+function normalize(s, R = 0.85) {   // fit every shape into the same size
+  const m = Math.max(...s.v.map(p => Math.hypot(...p)));
+  s.v = s.v.map(p => p.map(c => c / m * R)); return s;
+}
+// helper to add a closed or open polyline
+function poly(s, pts, closed = true) {
+  const o = s.v.length; s.v.push(...pts);
+  for (let i = 0; i < pts.length - (closed ? 0 : 1); i++) s.e.push([o + i, o + (i + 1) % pts.length]);
+  return o;
+}
+const PHI = (1 + Math.sqrt(5)) / 2;
+const TAU = Math.PI * 2;
+
+const GEO = {
+  sphere() { const s = { v: [], e: [] }, N = 28;
+    for (const lat of [-60, -30, 0, 30, 60]) { const y = Math.sin(lat * Math.PI / 180), r = Math.cos(lat * Math.PI / 180);
+      poly(s, [...Array(N)].map((_, i) => [Math.cos(i / N * TAU) * r, y, Math.sin(i / N * TAU) * r])); }
+    for (let m = 0; m < 6; m++) { const a = m / 6 * Math.PI;
+      poly(s, [...Array(N)].map((_, i) => { const t = i / N * TAU; return [Math.cos(t) * Math.cos(a), Math.sin(t), Math.cos(t) * Math.sin(a)]; })); }
+    return s; },
+  star() { return prism(10, 0.35, null, [0.9, 0.38]); },
+  octahedron() { return byEdges([[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]); },
+  tetrahedron() { return byEdges([[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]]); },
+  pyramid() { return { v: [[-.7,.5,-.7],[.7,.5,-.7],[.7,.5,.7],[-.7,.5,.7],[0,-.8,0]], e: [[0,1],[1,2],[2,3],[3,0],[0,4],[1,4],[2,4],[3,4]] }; },
+  icosahedron() { const v = [];
+    for (const a of [-1, 1]) for (const b of [-PHI, PHI]) v.push([0, a, b], [a, b, 0], [b, 0, a]);
+    return byEdges(v); },
+  torus() { const s = { v: [], e: [] }, R = 0.65, r = 0.28;
+    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU;      // small rings
+      poly(s, [...Array(16)].map((_, j) => { const b = j / 16 * TAU; return [(R + r * Math.cos(b)) * Math.cos(a), r * Math.sin(b), (R + r * Math.cos(b)) * Math.sin(a)]; })); }
+    for (const b of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) // big rings
+      poly(s, [...Array(36)].map((_, j) => { const a = j / 36 * TAU; return [(R + r * Math.cos(b)) * Math.cos(a), r * Math.sin(b), (R + r * Math.cos(b)) * Math.sin(a)]; }));
+    return s; },
+  helix() { const s = { v: [], e: [] }, N = 60, turns = 2.2;
+    const strand = ph => [...Array(N)].map((_, i) => { const t = i / (N - 1); const a = t * turns * TAU + ph; return [Math.cos(a) * .45, t * 2 - 1, Math.sin(a) * .45]; });
+    const a = poly(s, strand(0), false), b = poly(s, strand(Math.PI), false);
+    for (let i = 0; i < N; i += 4) s.e.push([a + i, b + i]);  // rungs, like DNA
+    return s; },
+  cone() { const s = { v: [], e: [] }, N = 32;
+    const o = poly(s, [...Array(N)].map((_, i) => [Math.cos(i / N * TAU) * .75, .6, Math.sin(i / N * TAU) * .75]));
+    s.v.push([0, -.9, 0]); const apex = s.v.length - 1;
+    for (let i = 0; i < N; i += 4) s.e.push([o + i, apex]);
+    return s; },
+  dodecahedron() { const v = [], p = 1 / PHI;
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) v.push([x, y, z]);
+    for (const a of [-p, p]) for (const b of [-PHI, PHI]) v.push([0, a, b], [a, b, 0], [b, 0, a]);
+    return byEdges(v); },
+  hexPrism() { return prism(6, 1.1); },
+  heart() { const N = 40, pts = [...Array(N)].map((_, i) => { const t = i / N * TAU;
+      return [16 * Math.sin(t) ** 3 / 17, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17]; });
+    const s = { v: [], e: [] };
+    const a = poly(s, pts.map(([x, y]) => [x, y, -.2])), b = poly(s, pts.map(([x, y]) => [x, y, .2]));
+    for (let i = 0; i < N; i += 5) s.e.push([a + i, b + i]);
+    return s; },
+};
+
+// shape sets: index inside a set = number of raised fingers (0..5)
+const SETS = [
+  { name: 'Призмы', shapes: [
+    ['цилиндр', [200,215,255], () => buildShape(0)], ['линия', [90,230,255], () => buildShape(1)],
+    ['квадрат', [90,255,150], () => buildShape(2)], ['треугольная призма', [255,225,60], () => buildShape(3)],
+    ['куб', [255,140,50], () => buildShape(4)], ['пятиугольная призма', [255,80,210], () => buildShape(5)] ] },
+  { name: 'Многогранники', shapes: [
+    ['сфера', [120,180,255], GEO.sphere], ['звезда', [255,215,90], GEO.star],
+    ['октаэдр', [120,255,220], GEO.octahedron], ['тетраэдр', [255,110,110], GEO.tetrahedron],
+    ['пирамида', [255,190,80], GEO.pyramid], ['икосаэдр', [190,130,255], GEO.icosahedron] ] },
+  { name: 'Особые', shapes: [
+    ['тор', [255,120,200], GEO.torus], ['спираль ДНК', [110,255,160], GEO.helix],
+    ['конус', [255,240,120], GEO.cone], ['додекаэдр', [130,220,255], GEO.dodecahedron],
+    ['шестигранная призма', [255,160,90], GEO.hexPrism], ['сердце', [255,70,120], GEO.heart] ] },
+];
+for (const set of SETS) set.shapes = set.shapes.map(([name, color, build]) => ({ name, color, geo: normalize(build()) }));
+const shapeOf = st => SETS[st.set]?.shapes[st.shown];
+
+/* ---------------- 3D math ---------------- */
+function rotate([x, y, z], rx, ry, rz) {
+  let c = Math.cos(rx), s = Math.sin(rx); [y, z] = [y * c - z * s, y * s + z * c];
+  c = Math.cos(ry); s = Math.sin(ry); [x, z] = [x * c + z * s, -x * s + z * c];
+  c = Math.cos(rz); s = Math.sin(rz); [x, y] = [x * c - y * s, x * s + y * c];
+  return [x, y, z];
+}
+function project(p, cx, cy, size) {
+  const f = 3.2 / (3.2 + p[2]);
+  return [cx + p[0] * size * f, cy + p[1] * size * f, f];
+}
+
+/* ---------------- Figure state ---------------- */
+// one figure per hand: R = hand on the right of the (mirrored) screen, L = on the left
+let currentSet = 0;
+let twoHands = true;           // true: each hand has its own figure; false: leading hand + pinch scale (as in the original video)
+let userScale = 1;             // +/- keys in two-hands mode
+const TRAIL_LEN = 14;
+function makeFig(side) {
+  return { side, set: 0, count: null, shown: null, pop: 0, x: W * (side === 'R' ? 0.7 : 0.3), y: H * 0.35, size: 120, scale: 1,
+    rx: side === 'R' ? 0.5 : 1.3, ry: side === 'R' ? 0 : 1.1, rz: 0, spin: side === 'R' ? 1 : -1, color: [255, 255, 255],
+    trail: [], cand: null, candN: 0, rockN: 0, rockFired: false, active: false };
+}
+const figs = { R: makeFig('R'), L: makeFig('L') };
+
+function drawFigure(state, alpha, width, glow) {
+  const shp = shapeOf(state)?.geo; if (!shp) return;
+  const pts = shp.v.map(p => project(rotate(p, state.rx, state.ry, state.rz), state.x, state.y, state.size * state.pop));
+  const [r, g, b] = state.color;
+  ctx.strokeStyle = `rgba(${r},${g},${b},${alpha})`;
+  ctx.lineWidth = width;
+  ctx.shadowColor = `rgba(${r},${g},${b},${alpha})`; ctx.shadowBlur = glow;
+  ctx.beginPath();
+  for (const [i, j] of shp.e) { ctx.moveTo(pts[i][0], pts[i][1]); ctx.lineTo(pts[j][0], pts[j][1]); }
+  ctx.stroke();
+}
+
+/* ---------------- Hands ---------------- */
+const CONNECTIONS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+  [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+let showHands = true, leadIsRight = true;
+let vw = 640, vh = 480;
+let mirror = true;             // front camera is mirrored, back camera is not
+function toScreen(lm) {
+  const s = Math.max(W / vw, H / vh), dw = vw * s, dh = vh * s;
+  const x = (W - dw) / 2 + lm.x * dw;
+  return { x: mirror ? W - x : x, y: (H - dh) / 2 + lm.y * dh, z: lm.z };
+}
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// which of index, middle, ring, pinky are raised
+const fingerUp = p => [[8, 6], [12, 10], [16, 14], [20, 18]].map(([tip, pip]) => dist(p[tip], p[0]) > dist(p[pip], p[0]) * 1.12);
+// 🤘 "rock" sign: index + pinky up, middle + ring down -> switch shape set
+const isRock = p => { const [i, m, r, k] = fingerUp(p); return i && k && !m && !r; };
+function changeSet(d) {
+  currentSet = (currentSet + d + SETS.length) % SETS.length;
+  for (const f of Object.values(figs)) { f.set = currentSet; f.pop = 0; f.trail.length = 0; }
+  setBanner.textContent = `Набор ${currentSet + 1}/${SETS.length}: ${SETS[currentSet].name}`;
+  setBanner.style.opacity = 1; clearTimeout(changeSet.t); changeSet.t = setTimeout(() => setBanner.style.opacity = 0, 1600);
+  updateLegend();
+}
+function updateLegend() {
+  const s = SETS[currentSet].shapes, f = ['✊', '1', '2', '3', '4', '5'];
+  legend.innerHTML = `<b>Набор ${currentSet + 1}/${SETS.length} — ${SETS[currentSet].name}</b><br>` +
+    s.map((x, i) => `${f[i]} ${x.name}`).join(' · ') +
+    `<br>Режим: <b>${twoHands ? 'фигура на каждой руке' : 'ведущая рука + масштаб второй'}</b> · 🤘 подержать — следующий набор` +
+    `<span class="keys"><br>D — режим · ←/→ или 1–3 — набор · ${twoHands ? '+/− — размер' : 'M — ведущая рука'} · H — скрыть руки</span>`;
+}
+
+function countFingers(p) {
+  let n = fingerUp(p).filter(Boolean).length;
+  // thumb: tip far from the base of the pinky and away from the index base
+  const palm = dist(p[0], p[9]);
+  if (dist(p[4], p[17]) > dist(p[3], p[17]) * 1.08 && dist(p[4], p[5]) > palm * 0.45) n++;
+  return n;
+}
+
+function drawHand(p, color) {
+  if (!showHands) return;
+  const [r, g, b] = color;
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = `rgba(${r},${g},${b},0.7)`; ctx.lineWidth = 1;
+  ctx.beginPath(); for (const [a, c] of CONNECTIONS) { ctx.moveTo(p[a].x, p[a].y); ctx.lineTo(p[c].x, p[c].y); } ctx.stroke();
+  ctx.fillStyle = `rgba(${r},${g},${b},0.9)`;
+  for (const q of p) { ctx.beginPath(); ctx.arc(q.x, q.y, 1.8, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+
+// a hand drives a figure: finger count -> shape, palm -> position, tilt -> rotation
+function driveFigure(f, p, dt, scale) {
+  f.active = true; f.set = currentSet;
+  if (isRock(p)) {
+    f.rockN++;
+    if (f.rockN > 14 && !f.rockFired) { f.rockFired = true; changeSet(1); }
+  } else {
+    f.rockN = 0; f.rockFired = false;
+    // stable count: must hold for a few frames before switching
+    const n = countFingers(p);
+    if (n === f.cand) f.candN++; else { f.cand = n; f.candN = 1; }
+    if (f.candN >= 4 && f.cand !== f.count) { f.count = f.shown = f.cand; f.pop = 0; f.trail.length = 0; }
+  }
+  f.color = shapeOf(f)?.color || f.color;
+  const palm = dist(p[0], p[9]);
+  const cx = (p[0].x + p[9].x) / 2, cy = (p[0].y + p[9].y) / 2;
+  const k = Math.min(1, dt * 7);
+  f.x += (cx - f.x) * k;
+  f.y += (cy - palm * 2.6 - f.y) * k;
+  f.scale += (scale - f.scale) * Math.min(1, dt * 8);
+  f.size += (palm * 1.3 * f.scale - f.size) * k;
+  const tilt = Math.atan2(p[9].x - p[0].x, p[0].y - p[9].y);
+  f.rz += (tilt * 0.8 - f.rz) * k;
+  drawHand(p, f.color);
+}
+
+let lastResult = { landmarks: [] };
+let smoothScale = 1;
+function processHands(dt) {
+  const hands = (lastResult.landmarks || []).map(lms => ({ pts: lms.map(toScreen) }));
+  hands.sort((a, b) => b.pts[0].x - a.pts[0].x);      // [0] = right-most on screen
+  for (const f of Object.values(figs)) f.active = false;
+  const nm = f => f.active && f.shown !== null ? `${f.count} ${shapeOf(f).name}` : 'нет';
+
+  if (twoHands) {
+    // two hands: right-most -> R, other -> L. One hand: by which half of the screen it is in
+    if (hands.length >= 2) { driveFigure(figs.R, hands[0].pts, dt, userScale); driveFigure(figs.L, hands[1].pts, dt, userScale); }
+    else if (hands.length === 1) driveFigure(hands[0].pts[0].x > W / 2 ? figs.R : figs.L, hands[0].pts, dt, userScale);
+    hud.textContent = `левая рука: ${nm(figs.L)} · правая рука: ${nm(figs.R)} · размер ×${userScale.toFixed(1)} · набор ${currentSet + 1} · ${fps} fps`;
+  } else {
+    if (!leadIsRight) hands.reverse();
+    const lead = hands[0], second = hands[1];
+    let scaleText = 'нет';
+    if (second) {
+      const p = second.pts;
+      const ratio = dist(p[4], p[8]) / Math.max(1, dist(p[0], p[9]));
+      const target = Math.min(3, Math.max(0.3, 0.3 + ratio * 1.9));
+      smoothScale += (target - smoothScale) * Math.min(1, dt * 10);
+      scaleText = 'масштаб ×' + smoothScale.toFixed(2);
+      drawHand(p, [255, 120, 140]);
+      ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(p[4].x, p[4].y); ctx.lineTo(p[8].x, p[8].y); ctx.stroke(); ctx.restore();
+    }
+    if (lead) driveFigure(figs.R, lead.pts, dt, smoothScale);
+    hud.textContent = `ведущая рука: ${nm(figs.R)} · вторая рука: ${scaleText} · набор ${currentSet + 1} · ${fps} fps`;
+  }
+  hint.textContent = hands.length ? '' : 'Покажите руку в кадр';
+}
+
+/* ---------------- Main loop ---------------- */
+let landmarker, lastVideoTime = -1, prev = performance.now(), fps = 30, fpsAcc = 0, fpsN = 0;
+function loop() {
+  const now = performance.now(), dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+  fpsAcc += dt; fpsN++; if (fpsAcc > 0.5) { fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
+
+  ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  if (video.readyState >= 2) {
+    vw = video.videoWidth; vh = video.videoHeight;
+    const s = Math.max(W / vw, H / vh), dw = vw * s, dh = vh * s;
+    if (mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+    ctx.filter = 'brightness(0.8)';
+    ctx.drawImage(video, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  }
+  ctx.restore();
+
+  if (landmarker && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+    lastVideoTime = video.currentTime;
+    lastResult = landmarker.detectForVideo(video, now);
+  }
+  processHands(dt);
+
+  for (const f of Object.values(figs)) {
+    if (!f.active || f.shown === null) { f.trail.length = 0; continue; }
+    f.rx += dt * 0.9 * f.spin; f.ry += dt * 1.4 * f.spin;
+    f.pop += (1 - f.pop) * Math.min(1, dt * 6);
+    f.trail.unshift({ ...f, trail: null, color: [...f.color] });
+    if (f.trail.length > TRAIL_LEN) f.trail.pop();
+
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (let i = f.trail.length - 1; i >= 1; i--) drawFigure(f.trail[i], 0.22 * (1 - i / TRAIL_LEN), 1, 0);  // ghost trails
+    drawFigure(f, 0.55, 6, 18);   // glow
+    drawFigure(f, 1, 2, 6);       // bright core
+    ctx.restore();
+  }
+
+  requestAnimationFrame(loop);
+}
+
+// actions shared by keyboard and touch buttons
+const actions = {
+  hands: () => { showHands = !showHands; },
+  lead: () => { leadIsRight = !leadIsRight; },
+  mode: () => { twoHands = !twoHands; updateLegend(); flash(twoHands ? 'Фигура на каждой руке' : 'Ведущая рука + масштаб второй'); },
+  bigger: () => { userScale = Math.min(3, userScale + 0.15); smoothScale = Math.min(3, smoothScale + 0.15); },
+  smaller: () => { userScale = Math.max(0.3, userScale - 0.15); smoothScale = Math.max(0.3, smoothScale - 0.15); },
+  nextSet: () => changeSet(1),
+  prevSet: () => changeSet(-1),
+  flip: () => startCamera(facing === 'user' ? 'environment' : 'user').catch(err => flash('Нет второй камеры')),
+};
+function flash(text) {
+  setBanner.textContent = text; setBanner.style.opacity = 1;
+  clearTimeout(changeSet.t); changeSet.t = setTimeout(() => setBanner.style.opacity = 0, 1600);
+}
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  const map = { h: 'hands', 'р': 'hands', m: 'lead', 'ь': 'lead', d: 'mode', 'в': 'mode', '+': 'bigger', '=': 'bigger',
+    '-': 'smaller', '_': 'smaller', arrowright: 'nextSet', ' ': 'nextSet', arrowleft: 'prevSet', c: 'flip', 'с': 'flip' };
+  if (map[k]) actions[map[k]]();
+  if (k >= '1' && k <= String(SETS.length)) changeSet(+k - 1 - currentSet);
+});
+document.getElementById('bar').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (b) actions[b.dataset.act]();
+});
+
+let facing = 'user', stream = null;
+async function startCamera(mode) {
+  const next = await navigator.mediaDevices.getUserMedia({ audio: false,
+    video: { facingMode: mode, width: { ideal: 1280 }, height: { ideal: 720 } } });
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = next; facing = mode; mirror = mode === 'user';
+  video.srcObject = stream; await video.play();
+  for (const f of Object.values(figs)) f.trail.length = 0;
+}
+
+document.getElementById('go').addEventListener('click', async ev => {
+  const btn = ev.currentTarget; btn.disabled = true;
+  try {
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
+      throw new Error('камера работает только по https:// — откройте ссылку, которая начинается с https://');
+    statusEl.textContent = 'Запрашиваю камеру…';
+    await startCamera('user');
+    statusEl.textContent = 'Загружаю модель отслеживания рук…';
+    const fileset = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+    const opts = delegate => ({
+      baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate },
+      runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+    try { landmarker = await HandLandmarker.createFromOptions(fileset, opts('GPU')); }
+    catch { landmarker = await HandLandmarker.createFromOptions(fileset, opts('CPU')); }
+    document.getElementById('start').remove();
+    document.getElementById('bar').hidden = false;
+    hint.textContent = 'Покажите руку в кадр';
+  } catch (err) {
+    console.error(err);
+    statusEl.textContent = 'Ошибка: ' + (err.message || err) + ' — разрешите доступ к камере в настройках браузера и обновите страницу.';
+    btn.disabled = false;
+  }
+});
+
+updateLegend();
+// preview without camera (for testing): ?demo=<set>,<left shape>,<right shape>
+const demo = new URLSearchParams(location.search).get('demo');
+if (demo !== null) {
+  const [s, a, b] = demo.split(',').map(Number);
+  document.getElementById('start').remove();
+  document.getElementById('bar').hidden = false;
+  currentSet = s || 0; updateLegend();
+  const sz = Math.min(W, H) * 0.2;
+  Object.assign(figs.L, { set: currentSet, shown: a || 0, count: a || 0, x: W * 0.3, y: H * 0.45, size: sz });
+  Object.assign(figs.R, { set: currentSet, shown: b ?? a ?? 0, count: b ?? a ?? 0, x: W * 0.7, y: H * 0.45, size: sz });
+  for (const f of Object.values(figs)) f.color = shapeOf(f).color;
+  processHands = () => { figs.L.active = figs.R.active = true; };
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

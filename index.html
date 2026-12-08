@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Камера и руки</title>
+<meta name="description" content="Две игрушки для веб-камеры: воздушная гитара и фигуры из пальцев. Работает в браузере, на компьютере и телефоне.">
+<style>
+  :root { --bg:#0b0b10; --ink:#f4f4f8; --muted:#a8a8b8; --card:#15151d; --line:#2a2a36; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink);
+    font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:clamp(28px,6vw,72px) 16px 48px; }
+  h1 { font-size:clamp(32px,6vw,52px); line-height:1.05; margin:0 0 12px; }
+  .lead { color:var(--muted); max-width:560px; margin:0 0 36px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:18px; }
+  a.card { display:flex; flex-direction:column; color:inherit; text-decoration:none; background:var(--card);
+    border:1px solid var(--line); border-radius:18px; overflow:hidden; transition:transform .15s, border-color .15s; }
+  a.card:hover, a.card:focus-visible { transform:translateY(-3px); border-color:#555; outline:none; }
+  .pic { aspect-ratio:16/10; background:#050507; display:block; width:100%; }
+  .body { padding:18px 20px 22px; }
+  .body h2 { margin:0 0 6px; font-size:22px; }
+  .body p { margin:0 0 14px; color:var(--muted); font-size:15px; }
+  .go { display:inline-block; font-weight:700; padding:10px 20px; border-radius:999px; background:var(--ink); color:#111; }
+  .notes { margin-top:36px; color:var(--muted); font-size:14px; }
+  .notes li { margin-bottom:6px; }
+  @media (prefers-reduced-motion: reduce) { a.card { transition:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Камера и руки</h1>
+  <p class="lead">Две игрушки, которые работают прямо в браузере. Нужна только камера: компьютер или телефон, ничего устанавливать не надо.</p>
+
+  <div class="grid">
+    <a class="card" href="guitar.html">
+      <svg class="pic" viewBox="0 0 320 200" aria-hidden="true">
+        <defs><filter id="g1"><feGaussianBlur stdDeviation="3"/></filter></defs>
+        <g stroke="#ff7ae0" stroke-width="5" fill="none" filter="url(#g1)" opacity=".9">
+          <path d="M40 70 Q160 40 280 70"/><path d="M50 120 Q160 150 270 110"/></g>
+        <g stroke="#7affc4" stroke-width="5" fill="none" filter="url(#g1)" opacity=".8"><path d="M60 160 L260 150"/></g>
+        <g stroke="#fff" stroke-width="1.6" fill="none">
+          <path d="M40 70 Q160 40 280 70"/><path d="M50 120 Q160 150 270 110"/><path d="M60 160 L260 150"/>
+          <circle cx="40" cy="70" r="5"/><circle cx="280" cy="70" r="5"/><circle cx="50" cy="120" r="5"/>
+          <circle cx="270" cy="110" r="5"/><circle cx="60" cy="160" r="5"/><circle cx="260" cy="150" r="5"/></g>
+        <g stroke="#fff6c0" stroke-width="1.5"><path d="M160 52 l-6 -14 M166 54 l10 -10 M156 58 l-14 -4 M170 60 l14 -2"/></g>
+      </svg>
+      <div class="body">
+        <h2>Воздушная гитара</h2>
+        <p>Щипок двумя руками натягивает светящуюся струну. Проведите по ней пальцем — она зазвучит. Включите звук.</p>
+        <span class="go">Играть →</span>
+      </div>
+    </a>
+
+    <a class="card" href="figures.html">
+      <svg class="pic" viewBox="0 0 320 200" aria-hidden="true">
+        <defs><filter id="g2"><feGaussianBlur stdDeviation="3"/></filter></defs>
+        <g fill="none" stroke-linejoin="round">
+          <g stroke="#ff8c32" stroke-width="5" filter="url(#g2)" opacity=".8">
+            <path d="M70 70 L130 55 L150 100 L90 115 Z M70 70 L80 130 L100 175 L90 115 M150 100 L160 160 L100 175 M130 55 L140 115 L160 160"/></g>
+          <g stroke="#fff" stroke-width="1.6" opacity=".9">
+            <path d="M70 70 L130 55 L150 100 L90 115 Z M70 70 L80 130 L100 175 L90 115 M150 100 L160 160 L100 175 M130 55 L140 115 L160 160"/></g>
+          <g stroke="#ff50d2" stroke-width="5" filter="url(#g2)" opacity=".8"><path d="M240 40 L280 70 L265 120 L215 120 L200 70 Z"/></g>
+          <g stroke="#fff" stroke-width="1.6"><path d="M240 40 L280 70 L265 120 L215 120 L200 70 Z"/></g>
+          <g stroke="#78b4ff" stroke-width="1.4" opacity=".9"><ellipse cx="240" cy="160" rx="34" ry="12"/><ellipse cx="240" cy="160" rx="12" ry="12"/></g>
+        </g>
+      </svg>
+      <div class="body">
+        <h2>Фигуры из пальцев</h2>
+        <p>Сколько пальцев поднято — такая 3D-фигура над рукой. 18 фигур, на каждой руке своя.</p>
+        <span class="go">Попробовать →</span>
+      </div>
+    </a>
+  </div>
+
+  <ul class="notes">
+    <li>Браузер спросит доступ к камере — нажмите «Разрешить». Видео никуда не отправляется, всё считается на вашем устройстве.</li>
+    <li>Лучше всего работает в Chrome или Safari при хорошем освещении, когда руки целиком видны в кадре.</li>
+  </ul>
+</main>
+</body>
+</html>
